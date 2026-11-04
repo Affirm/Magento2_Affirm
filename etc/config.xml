@@ -97,6 +97,9 @@
             <affirm_pixel>
                 <enabled>1</enabled>
             </affirm_pixel>
+            <express_checkout>
+                <enable_express_checkout>0</enable_express_checkout>
+            </express_checkout>
         </affirm>
         <system>
             <adminnotification>
