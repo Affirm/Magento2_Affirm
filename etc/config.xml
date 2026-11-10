@@ -99,6 +99,7 @@
             </affirm_pixel>
             <express_checkout>
                 <enable_express_checkout>0</enable_express_checkout>
+                <shipping_url>{{secure_base_url}}affirm/express/shippingtotals</shipping_url>
             </express_checkout>
         </affirm>
         <system>
