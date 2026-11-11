@@ -760,7 +760,7 @@ class Config implements ConfigInterface
     public function getExpressShippingUrl()
     {
         $url = trim((string)$this->scopeConfig->getValue(
-            'affirm/express_checkout/shipping_url',
+            'affirm/express_checkout/shipping_and_total_callback_url',
             ScopeInterface::SCOPE_WEBSITE
         ));
         return stripos($url, 'https://') === 0 ? $url : '';
