@@ -747,7 +747,7 @@ class Config implements ConfigInterface
     public function isExpressCheckoutEnabled()
     {
         return (bool)$this->scopeConfig->getValue(
-            'affirm/express_checkout/enable_express_checkout',
+            'payment/affirm_gateway/express_checkout/enable_express_checkout',
             ScopeInterface::SCOPE_WEBSITE
         );
     }
@@ -760,7 +760,7 @@ class Config implements ConfigInterface
     public function getExpressShippingUrl()
     {
         $url = trim((string)$this->scopeConfig->getValue(
-            'affirm/express_checkout/shipping_and_total_callback_url',
+            'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url',
             ScopeInterface::SCOPE_WEBSITE
         ));
         if ($url === '') {
