@@ -88,10 +88,11 @@ define([
         },
 
         /**
-         * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm.
+         * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm
+         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location).
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
-         * Empty when Express or the minicart button is off: the component is registered on every page and
+         * Empty when Express or the button is off: the component is registered on every page and
          * window.checkout.affirmExpress is not set then.
          *
          * @return {String}
@@ -99,7 +100,11 @@ define([
         getLayout: function () {
             var expressConfig = getExpressConfig();
 
-            return expressConfig ? expressConfig.layout : '';
+            if (!expressConfig) {
+                return '';
+            }
+
+            return this.location === 'cart' ? expressConfig.cartLayout : expressConfig.layout;
         },
 
         /**

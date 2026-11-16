@@ -4,6 +4,7 @@ namespace Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Model\StoreManagerInterface;
 
@@ -14,9 +15,6 @@ use Magento\Store\Model\StoreManagerInterface;
  */
 class ConfigPlugin
 {
-    /** Class of the element Affirm's promo script fills with the "as low as" message */
-    private const PROMO_CLASS = 'affirm-as-low-as';
-
     /** @var Config */
     private $affirmConfig;
 
@@ -57,7 +55,6 @@ class ConfigPlugin
         // still render, so skip the button instead of failing the page.
         try {
             $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
-            $layout = (string)$this->affirmConfig->getExpressCheckoutMinicartLayout();
             $result['affirmExpress'] = [
                 'storeCode' => $this->storeManager->getStore()->getCode(),
                 'publicApiKey' => $gateway['apiKeyPublic'],
@@ -71,10 +68,10 @@ class ConfigPlugin
                 ]),
                 'minicartActive' => $minicartActive,
                 'cartActive' => $cartActive,
-                'layout' => $layout,
-                // Affirm's promo message needs the SDK on the page. The markup decides, not the style: custom
-                // markup can add the message under any style, or take it out of the "As low as" one.
-                'promo' => stripos($layout, self::PROMO_CLASS) !== false
+                'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout(),
+                // The "As low as" style shows Affirm's promo message, which needs the SDK on the page
+                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS,
+                'cartLayout' => $this->affirmConfig->getExpressCheckoutCartLayout()
             ];
         } catch (\Throwable $e) {
             $this->logger->error('Affirm express config could not be built', ['exception' => $e->getMessage()]);
