@@ -170,9 +170,11 @@ class AfterShipmentSaveObserver implements ObserverInterface
      */
     public function getPrivateApiKey()
     {
-        return $this->getIsSandboxMode()
-            ? $this->scopeConfig->getValue('payment/affirm_gateway/private_api_key_sandbox', ScopeInterface::SCOPE_STORE, $this->getStoreId())
-            : $this->scopeConfig->getValue('payment/affirm_gateway/private_api_key_production', ScopeInterface::SCOPE_STORE, $this->getStoreId());
+        return $this->scopeConfig->getValue(
+            'payment/affirm_gateway/private_api_key_' . \Astound\Affirm\Model\Config::resolveEnvironment($this->getMode()),
+            ScopeInterface::SCOPE_STORE,
+            $this->getStoreId()
+        );
     }
 
     /**
@@ -182,9 +184,11 @@ class AfterShipmentSaveObserver implements ObserverInterface
      */
     public function getPublicApiKey()
     {
-        return $this->getIsSandboxMode()
-            ? $this->scopeConfig->getValue('payment/affirm_gateway/public_api_key_sandbox', ScopeInterface::SCOPE_STORE, $this->getStoreId())
-            : $this->scopeConfig->getValue('payment/affirm_gateway/public_api_key_production', ScopeInterface::SCOPE_STORE, $this->getStoreId());
+        return $this->scopeConfig->getValue(
+            'payment/affirm_gateway/public_api_key_' . \Astound\Affirm\Model\Config::resolveEnvironment($this->getMode()),
+            ScopeInterface::SCOPE_STORE,
+            $this->getStoreId()
+        );
     }
 
     /**
@@ -196,7 +200,7 @@ class AfterShipmentSaveObserver implements ObserverInterface
     public function getApiUrl($additionalPath)
     {
         $gateway = \Astound\Affirm\Model\Config::resolveApiUrl(
-            $this->getIsSandboxMode() ? 'sandbox' : 'production',
+            $this->getMode(),
             $this->scopeConfig->getValue(
                 'payment/affirm_gateway/' . \Astound\Affirm\Model\Config::KEY_API_URL_OVERRIDE,
                 ScopeInterface::SCOPE_STORE,
@@ -208,13 +212,23 @@ class AfterShipmentSaveObserver implements ObserverInterface
     }
 
     /**
+     * Get configured mode (sandbox, stage or production)
+     *
+     * @return string
+     */
+    public function getMode()
+    {
+        return $this->scopeConfig->getValue('payment/affirm_gateway/mode', ScopeInterface::SCOPE_STORE, $this->getStoreId());
+    }
+
+    /**
      * Get is sandbox mode
      *
      * @return boolean
      */
     public function getIsSandboxMode()
     {
-        return $this->scopeConfig->getValue('payment/affirm_gateway/mode', ScopeInterface::SCOPE_STORE, $this->getStoreId()) == 'sandbox';
+        return $this->getMode() == 'sandbox';
     }
 
     /**
