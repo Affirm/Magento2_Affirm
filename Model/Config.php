@@ -77,6 +77,9 @@ class Config implements ConfigInterface
     const API_URL_PRODUCTION = 'https://api.global.affirm.com';
     const JS_URL_SANDBOX = 'https://cdn1-sandbox.affirm.com/js/v2/affirm.js';
     const JS_URL_PRODUCTION = 'https://cdn1.affirm.com/js/v2/affirm.js';
+    const API_URL_STAGE = 'https://api.global.sandbox.affirm-stage.com';
+    const JS_URL_STAGE = 'https://cdn1-sandbox.affirm-stage.com/js/v2/affirm.js';
+    const DOMAIN_STAGE = 'sandbox.affirm-stage.com';
     const METHOD_BML = 'affirm_promo';
     const KEY_ASLOWAS = 'affirm_aslowas';
     const KEY_MFP = 'affirm_mfp';
@@ -335,9 +338,10 @@ class Config implements ConfigInterface
     {
         $storeId = $this->getCurrentStoreId();
         $region_suffix = $this->getApiKeyNameByCurrency($currencyCode);
-        return ($this->getMode() == 'sandbox') ?
-            $this->getValue(self::KEY_PRIVATE_KEY_SANDBOX . $region_suffix, $storeId) :
-            $this->getValue(self::KEY_PRIVATE_KEY_PRODUCTION . $region_suffix, $storeId);
+        return $this->getValue(
+            'private_api_key_' . self::resolveEnvironment($this->getMode()) . $region_suffix,
+            $storeId
+        );
     }
 
     /**
@@ -351,13 +355,45 @@ class Config implements ConfigInterface
         $currentCurrency = $this->storeManager->getStore()
             ->getCurrentCurrencyCode();
         $region_suffix = $this->getApiKeyNameByCurrency($currentCurrency);
-        return ($this->getMode() == 'sandbox') ?
-            $this->getValue(self::KEY_PUBLIC_KEY_SANDBOX . $region_suffix, $storeId) :
-            $this->getValue(self::KEY_PUBLIC_KEY_PRODUCTION . $region_suffix, $storeId);
+        return $this->getValue(
+            'public_api_key_' . self::resolveEnvironment($this->getMode()) . $region_suffix,
+            $storeId
+        );
     }
 
     /**
-     * Retrieve api url sandbox
+     * Normalize a configured mode to one of sandbox, stage or production (anything else is production)
+     *
+     * @param string|null $mode
+     * @return string
+     */
+    public static function resolveEnvironment($mode)
+    {
+        return in_array($mode, [Credential::ACCOUNT_MODE_SANDBOX, Credential::ACCOUNT_MODE_STAGE], true)
+            ? $mode
+            : Credential::ACCOUNT_MODE_PRODUCTION;
+    }
+
+    /**
+     * Affirm API base URL for a configured mode
+     *
+     * @param string|null $mode
+     * @return string
+     */
+    public static function getApiUrlForMode($mode)
+    {
+        switch (self::resolveEnvironment($mode)) {
+            case Credential::ACCOUNT_MODE_SANDBOX:
+                return self::API_URL_SANDBOX;
+            case Credential::ACCOUNT_MODE_STAGE:
+                return self::API_URL_STAGE;
+            default:
+                return self::API_URL_PRODUCTION;
+        }
+    }
+
+    /**
+     * Retrieve api url for the configured mode
      *
      * @return mixed
      */
@@ -370,9 +406,9 @@ class Config implements ConfigInterface
     }
 
     /**
-     * The API host for a mode. A configured override is used only in sandbox mode and only when it is an https URL
-     * (a value that bypassed the admin validation is ignored), so production traffic, with its API keys, always goes
-     * to Affirm. The override is returned without a trailing slash, so a path can be appended to it.
+     * The API host for a mode. A configured override is used in any mode but production, and only when it is an
+     * https URL (a value that bypassed the admin validation is ignored), so production traffic, with its API keys,
+     * always goes to Affirm. The override is returned without a trailing slash, so a path can be appended to it.
      *
      * @param string $mode
      * @param mixed $override
@@ -380,11 +416,11 @@ class Config implements ConfigInterface
      */
     public static function resolveApiUrl($mode, $override)
     {
-        if ($mode === 'sandbox') {
-            $override = self::usableOverride($override);
-            return $override !== '' ? rtrim($override, '/') : self::API_URL_SANDBOX;
+        $override = self::usableOverride($override);
+        if ($override !== '' && self::resolveEnvironment($mode) !== Credential::ACCOUNT_MODE_PRODUCTION) {
+            return rtrim($override, '/');
         }
-        return self::API_URL_PRODUCTION;
+        return self::getApiUrlForMode($mode);
     }
 
     /**
@@ -396,11 +432,11 @@ class Config implements ConfigInterface
      */
     public static function resolveScript($mode, $override)
     {
-        if ($mode === 'sandbox') {
-            $override = self::usableOverride($override);
-            return $override !== '' ? $override : self::JS_URL_SANDBOX;
+        $override = self::usableOverride($override);
+        if ($override !== '' && self::resolveEnvironment($mode) !== Credential::ACCOUNT_MODE_PRODUCTION) {
+            return $override;
         }
-        return self::JS_URL_PRODUCTION;
+        return self::getScriptForMode($mode);
     }
 
     /**
@@ -426,6 +462,24 @@ class Config implements ConfigInterface
             $this->getMode(),
             $this->getValue(self::KEY_JS_URL_OVERRIDE, $this->getCurrentStoreId())
         );
+    }
+
+    /**
+     * affirm.js URL for a configured mode
+     *
+     * @param string|null $mode
+     * @return string
+     */
+    public static function getScriptForMode($mode)
+    {
+        switch (self::resolveEnvironment($mode)) {
+            case Credential::ACCOUNT_MODE_SANDBOX:
+                return self::JS_URL_SANDBOX;
+            case Credential::ACCOUNT_MODE_STAGE:
+                return self::JS_URL_STAGE;
+            default:
+                return self::JS_URL_PRODUCTION;
+        }
     }
 
     /**
