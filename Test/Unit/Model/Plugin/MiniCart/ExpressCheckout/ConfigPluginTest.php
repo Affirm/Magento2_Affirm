@@ -16,12 +16,14 @@ class ConfigPluginTest extends TestCase
     private function applyPlugin(
         bool $active,
         array $result,
+        bool $cartActive = false,
         ?\Throwable $providerFailure = null,
         ?Logger $logger = null,
         string $layout = '<div>layout</div>'
     ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
+        $affirmConfig->method('isExpressCheckoutCartActive')->willReturn($cartActive);
         $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn($layout);
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
@@ -52,6 +54,13 @@ class ConfigPluginTest extends TestCase
         return $plugin->afterGetConfig($this->createMock(Sidebar::class), $result);
     }
 
+    public function testAddsExpressConfigWhenOnlyCartActive()
+    {
+        $result = $this->applyPlugin(false, [], true);
+        $this->assertFalse($result['affirmExpress']['minicartActive']);
+        $this->assertTrue($result['affirmExpress']['cartActive']);
+    }
+
     public function testAddsExpressConfigWhenActive()
     {
         $result = $this->applyPlugin(true, ['checkoutUrl' => '/checkout']);
@@ -76,13 +85,14 @@ class ConfigPluginTest extends TestCase
     {
         $logger = $this->createMock(Logger::class);
         $logger->expects($this->once())->method('error')->with(
-            $this->stringContains('minicart config'),
+            $this->stringContains('config could not be built'),
             ['exception' => 'Affirm is unavailable']
         );
 
         $result = $this->applyPlugin(
             true,
             ['checkoutUrl' => '/checkout'],
+            false,
             new \RuntimeException('Affirm is unavailable'),
             $logger
         );

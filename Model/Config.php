@@ -866,6 +866,19 @@ class Config implements ConfigInterface
     }
 
     /**
+     * Whether the Express Checkout button is shown on the cart detail page
+     *
+     * @return bool
+     */
+    public function isExpressCheckoutCartActive()
+    {
+        return $this->isExpressCheckoutActive() && (bool)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/express_checkout/enable_express_checkout_cart',
+            ScopeInterface::SCOPE_WEBSITE
+        );
+    }
+
+    /**
      * Mini Shopping Cart layout markup for the Express Checkout button; falls back to the default when empty.
      *
      * @return string

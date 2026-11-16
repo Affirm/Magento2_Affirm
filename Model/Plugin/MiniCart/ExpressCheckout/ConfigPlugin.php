@@ -48,11 +48,13 @@ class ConfigPlugin
      */
     public function afterGetConfig(\Magento\Checkout\Block\Cart\Sidebar $subject, array $result)
     {
-        if (!$this->affirmConfig->isExpressCheckoutMinicartActive()) {
+        $minicartActive = $this->affirmConfig->isExpressCheckoutMinicartActive();
+        $cartActive = $this->affirmConfig->isExpressCheckoutCartActive();
+        if (!$minicartActive && !$cartActive) {
             return $result;
         }
-        // This runs on every storefront page. If the Express config cannot be built, the minicart must still
-        // render, so skip the button instead of failing the page.
+        // This runs on every storefront page. If the Express config cannot be built, the minicart and cart must
+        // still render, so skip the button instead of failing the page.
         try {
             $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
             $layout = (string)$this->affirmConfig->getExpressCheckoutMinicartLayout();
@@ -67,13 +69,15 @@ class ConfigPlugin
                     'checkout_variant' => 'express',
                     'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
                 ]),
+                'minicartActive' => $minicartActive,
+                'cartActive' => $cartActive,
                 'layout' => $layout,
                 // Affirm's promo message needs the SDK on the page. The markup decides, not the style: custom
                 // markup can add the message under any style, or take it out of the "As low as" one.
                 'promo' => stripos($layout, self::PROMO_CLASS) !== false
             ];
         } catch (\Throwable $e) {
-            $this->logger->error('Affirm express minicart config could not be built', ['exception' => $e->getMessage()]);
+            $this->logger->error('Affirm express config could not be built', ['exception' => $e->getMessage()]);
         }
         return $result;
     }
