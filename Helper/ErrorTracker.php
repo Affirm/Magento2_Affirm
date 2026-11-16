@@ -113,7 +113,8 @@ class ErrorTracker
         // Form the object
         $extension_data = (object)[
             'platform'=>'magento',
-            'environment'=>$this->affirmConfig->getMode() == 'sandbox' ? 'sandbox' : 'live',
+            'environment'=>\Astound\Affirm\Model\Config::resolveEnvironment($this->affirmConfig->getMode())
+                === \Astound\Affirm\Model\Credential::ACCOUNT_MODE_PRODUCTION ? 'live' : 'sandbox',
             'language'=>'php',
             'code_version'=>phpversion(),
             'extension_version'=>$is_telesales ? 
