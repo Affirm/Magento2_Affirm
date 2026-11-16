@@ -70,7 +70,8 @@ class ConfigPlugin
                 'cartActive' => $cartActive,
                 'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout(),
                 // The "As low as" style shows Affirm's promo message, which needs the SDK on the page
-                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS
+                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS,
+                'cartLayout' => $this->affirmConfig->getExpressCheckoutCartLayout()
             ];
         } catch (\Throwable $e) {
             $this->logger->error('Affirm express config could not be built', ['exception' => $e->getMessage()]);

@@ -26,6 +26,7 @@ class ConfigPluginTest extends TestCase
         $affirmConfig->method('isExpressCheckoutCartActive')->willReturn($cartActive);
         $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
         $affirmConfig->method('getExpressCheckoutMinicartStyle')->willReturn($style);
+        $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn('<div>cart layout</div>');
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
             $provider->method('getConfig')->willThrowException($providerFailure);
@@ -60,6 +61,7 @@ class ConfigPluginTest extends TestCase
         $result = $this->applyPlugin(false, [], true);
         $this->assertFalse($result['affirmExpress']['minicartActive']);
         $this->assertTrue($result['affirmExpress']['cartActive']);
+        $this->assertSame('<div>cart layout</div>', $result['affirmExpress']['cartLayout']);
     }
 
     public function testAddsExpressConfigWhenActive()

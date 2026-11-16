@@ -44,6 +44,7 @@ use Magento\Directory\Model\Currency;
 use Magento\Tax\Model\Config as TaxConfig;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Entity\Attribute\Source\FinancingProgramType;
+use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 
 /**
@@ -895,6 +896,21 @@ class Config implements ConfigInterface
         );
 
         return isset(MinicartLayout::STYLE_FILES[$style]) ? $style : MinicartLayout::STYLE_OR_CONTINUE_WITH;
+    }
+
+    /**
+     * Shopping Cart layout markup for the Express Checkout button; falls back to the default when empty.
+     *
+     * @return string
+     */
+    public function getExpressCheckoutCartLayout()
+    {
+        $layout = trim((string)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/express_checkout/cart_layout',
+            ScopeInterface::SCOPE_WEBSITE
+        ));
+
+        return $layout !== '' ? $layout : CartLayout::getDefaultLayout();
     }
 
     /**
