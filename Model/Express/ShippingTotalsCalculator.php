@@ -341,7 +341,7 @@ class ShippingTotalsCalculator
      * @param ShippingAddress $shipping
      * @return ShippingCalculation|null Null once the address is on the quote; otherwise the failed calculation
      */
-    private function applyAddress($quote, ShippingAddress $shipping)
+    public function applyAddress($quote, ShippingAddress $shipping)
     {
         $result = $this->resolveCountry($quote, $shipping);
         if ($result->hasErrors()) {
