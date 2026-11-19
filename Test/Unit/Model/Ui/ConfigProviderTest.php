@@ -34,7 +34,8 @@ class ConfigProviderTest extends TestCase
             $this->createMock(CheckoutSession::class),
             $this->createMock(ProductMetadataInterface::class),
             $affirmConfig,
-            $logger ?: $this->createMock(Logger::class)
+            $logger ?: $this->createMock(Logger::class),
+            $this->createMock(\Magento\Framework\Encryption\EncryptorInterface::class)
         );
         return $provider->getConfig()['payment'][ConfigProvider::CODE];
     }

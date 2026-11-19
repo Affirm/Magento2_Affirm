@@ -47,6 +47,8 @@ use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\GuestCartRepositoryInterface;
+use Magento\Framework\Encryption\EncryptorInterface;
+use Magento\Quote\Api\CartRepositoryInterface;
 
 
 /**
@@ -102,6 +104,16 @@ class Confirm implements CsrfAwareActionInterface
      */
     public $guestCartRepository;
 
+    /**
+     * @var EncryptorInterface
+     */
+    public $encryptor;
+
+    /**
+     * @var CartRepositoryInterface
+     */
+    public $cartRepository;
+
 
     /**
      * Inject objects to the Confirm action
@@ -119,9 +131,13 @@ class Confirm implements CsrfAwareActionInterface
         MessageManagerInterface $messageManager,
         EventManagerInterface $_eventManager,
         RequestInterface $request,
-        GuestCartRepositoryInterface $guestCartRepository
+        GuestCartRepositoryInterface $guestCartRepository,
+        EncryptorInterface $encryptor,
+        CartRepositoryInterface $cartRepository
     ) {
         $this->guestCartRepository = $guestCartRepository;
+        $this->encryptor = $encryptor;
+        $this->cartRepository = $cartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
@@ -179,6 +195,36 @@ class Confirm implements CsrfAwareActionInterface
     }
 
     /**
+     * If the session quote is empty (session cookie not sent on Affirm's cross-site POST),
+     * recover the guest quote from the signed quote_id in the confirm URL.
+     *
+     * @return void
+     */
+    private function restoreQuoteIfSessionLost()
+    {
+        if ($this->quote && $this->quote->getId() && $this->quote->getGrandTotal()) {
+            return;
+        }
+        $quoteId = $this->request->getParam('quote_id');
+        $sig = $this->request->getParam('quote_sig');
+        if (!$quoteId || !$sig || !$this->encryptor->validateHash((string)$quoteId, (string)$sig)) {
+            return;
+        }
+        try {
+            $quote = $this->cartRepository->getActive((int)$quoteId);
+        } catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+            return;
+        }
+        // Only recover guest quotes; customer quotes still require their own session.
+        if ($quote->getCustomerId()) {
+            return;
+        }
+        $this->checkoutSession->replaceQuote($quote);
+        $this->quote = $quote;
+        $this->checkout->quote = $quote;
+    }
+
+    /**
      * Dispatch request
      *
      * @return void
@@ -202,6 +248,9 @@ class Confirm implements CsrfAwareActionInterface
                     $productQuote = $this->loadProductQuote($cartId);
                     $this->checkout->useExpressProductQuote($productQuote);
                     $this->quote = $productQuote;
+                } else {
+                    // Session cookie not sent back on Affirm's cross-site POST: recover the guest quote
+                    $this->restoreQuoteIfSessionLost();
                 }
                 $this->checkout->place($token);
                 if ($isProductDetailCheckout && $cartQuoteId) {
