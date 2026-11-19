@@ -25,6 +25,7 @@ use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config as ConfigAffirm;
+use Magento\Framework\Encryption\EncryptorInterface;
 
 /**
  * Class ConfigProvider
@@ -83,6 +84,11 @@ class ConfigProvider implements ConfigProviderInterface
     private $logger;
 
     /**
+     * @var EncryptorInterface
+     */
+    public $encryptor;
+
+    /**
      * Inject all needed object for getting data from config
      *
      * @param ConfigInterface          $config
@@ -91,6 +97,7 @@ class ConfigProvider implements ConfigProviderInterface
      * @param ProductMetadataInterface $productMetadata
      * @param ConfigAffirm             $configAffirm
      * @param Logger                   $logger
+     * @param EncryptorInterface       $encryptor
      */
     public function __construct(
         ConfigInterface $config,
@@ -98,14 +105,36 @@ class ConfigProvider implements ConfigProviderInterface
         CheckoutSession $checkoutSession,
         ProductMetadataInterface $productMetadata,
         ConfigAffirm $configAffirm,
-        Logger $logger
+        Logger $logger,
+        EncryptorInterface $encryptor
     ) {
         $this->logger = $logger;
+        $this->encryptor = $encryptor;
         $this->config = $config;
         $this->urlBuilder = $urlInterface;
         $this->checkoutSession = $checkoutSession;
         $this->productMetadata = $productMetadata;
         $this->affirmConfig = $configAffirm;
+    }
+
+    /**
+     * Confirm URL params. Besides _secure, carry the quote id and a signature so the
+     * confirm action can recover the quote if the session cookie is not sent back by
+     * Affirm's cross-site POST (SameSite=Lax/Strict).
+     *
+     * @return array
+     */
+    public function getConfirmUrlParams()
+    {
+        $params = ['_secure' => true];
+        $quoteId = $this->checkoutSession->getQuoteId();
+        if ($quoteId) {
+            $params['_query'] = [
+                'quote_id' => $quoteId,
+                'quote_sig' => $this->encryptor->hash((string)$quoteId)
+            ];
+        }
+        return $params;
     }
 
     /**
@@ -128,7 +157,7 @@ class ConfigProvider implements ConfigProviderInterface
                     'apiUrl' => $this->affirmConfig->getApiUrl(),
                     'merchant' => [
                         'user_confirmation_url' => $this->urlBuilder
-                                ->getUrl('affirm/payment/confirm', ['_secure' => true]),
+                                ->getUrl('affirm/payment/confirm', $this->getConfirmUrlParams()),
                         'user_cancel_url' => $this->urlBuilder
                                 ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                         'user_confirmation_url_action' => 'POST'
