@@ -113,7 +113,7 @@ class CheckoutReconcilerTest extends TestCase
         $result = $this->reconciler([
             'checkout_status' => 'confirmed',
             'merchant' => ['checkout_variant' => 'express'],
-            'shipping' => ['name' => [], 'shipping_type' => 'two-day'] + self::SHIPPING,
+            'shipping' => ['name' => [], 'shipping_type' => 'tablerate_bestway'] + self::SHIPPING,
             'billing' => [
                 'name' => ['full' => 'Test Profile', 'first' => 'Test', 'last' => 'Profile'],
                 'email' => 'jane@example.com',
@@ -122,8 +122,20 @@ class CheckoutReconcilerTest extends TestCase
         ], $calculator)->reconcile($quote, 'tok', 'USA');
 
         $this->assertTrue($result);
-        // Affirm's own option (two-day) is ignored; flat rate is used for now
-        $this->assertSame('flatrate_flatrate', $setData['shipping_method'] ?? null);
+        // The option the shopper chose in Affirm is the one applied to the quote
+        $this->assertSame('tablerate_bestway', $setData['shipping_method'] ?? null);
+    }
+
+    public function testExpressCheckoutWithoutAShippingMethodThrows(): void
+    {
+        [$quote] = $this->quote(true, false);
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Affirm did not return a shipping method');
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => self::SHIPPING,
+        ], $this->createMock(ShippingTotalsCalculator::class))->reconcile($quote, 'tok', 'USA');
     }
 
     public function testReadCheckoutFailureThrows(): void
