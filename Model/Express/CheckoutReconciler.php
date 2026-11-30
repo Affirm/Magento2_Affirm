@@ -103,10 +103,11 @@ class CheckoutReconciler
      */
     private function applyShipping($quote, array $shipping, array $addressFields, array $checkout)
     {
-        try {
-            $this->calculator->applyAddress($quote, $addressFields);
-        } catch (ExpressException $e) {
-            throw new LocalizedException(__('The shipping address from Affirm cannot be used: %1', $e->getMessage()));
+        $addressFailure = $this->calculator->applyAddress($quote, $addressFields);
+        if ($addressFailure !== null) {
+            throw new LocalizedException(
+                __('The shipping address from Affirm cannot be used: %1', $addressFailure->getError()['message'])
+            );
         }
 
         $address = $quote->getShippingAddress();
@@ -143,11 +144,16 @@ class CheckoutReconciler
         if (!$fields) {
             return;
         }
+        // Affirm returns USA/CAN; Magento's quote address validator rejects anything but its own country id
+        $countryId = $this->calculator->resolveCountryId($fields['country']);
+        if (!$countryId) {
+            throw new LocalizedException(__('The billing address from Affirm cannot be used: Unknown country'));
+        }
         $data = $this->nameFields($billing, $shipping) + [
             'street' => array_values(array_filter([$fields['line1'], $fields['line2'] ?? null])),
             'city' => $fields['city'],
             'postcode' => $fields['zipcode'],
-            'country_id' => $fields['country'],
+            'country_id' => $countryId,
             'region' => $fields['state'],
         ];
         $email = $billing['email'] ?? ($shipping['email'] ?? null);
