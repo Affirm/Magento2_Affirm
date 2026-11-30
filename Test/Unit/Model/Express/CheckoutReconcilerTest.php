@@ -181,7 +181,10 @@ class CheckoutReconcilerTest extends TestCase
         $billing->expects($this->once())->method('addData')->with($this->callback(
             fn($d) => $d['country_id'] === 'CA'
         ));
-        $canadian = ['address' => ['line1' => '1 Yonge St', 'city' => 'Toronto', 'state' => 'ON', 'zipcode' => 'M5E 1E5', 'country' => 'CAN']];
+        $canadian = [
+            'name' => ['first' => 'Jane', 'last' => 'Doe'],
+            'address' => ['line1' => '1 Yonge St', 'city' => 'Toronto', 'state' => 'ON', 'zipcode' => 'M5E 1E5', 'country' => 'CAN'],
+        ];
 
         $this->reconciler([
             'checkout_status' => 'confirmed',
