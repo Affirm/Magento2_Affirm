@@ -15,8 +15,18 @@ class CheckoutReconcilerTest extends TestCase
 {
     private const SHIPPING = [
         'name' => ['first' => 'Jane', 'last' => 'Doe'],
-        'address' => ['line1' => '633 Folsom St', 'city' => 'San Francisco', 'state' => 'CA', 'zipcode' => '94107', 'country' => 'US'],
+        'address' => ['line1' => '633 Folsom St', 'city' => 'San Francisco', 'state' => 'CA', 'zipcode' => '94107', 'country' => 'USA'],
     ];
+
+    /** Calculator mock whose resolveCountryId maps Affirm's alpha-3 (and alpha-2) codes like Magento's country lookup */
+    private function calculator(): ShippingTotalsCalculator
+    {
+        $calculator = $this->createMock(ShippingTotalsCalculator::class);
+        $calculator->method('resolveCountryId')->willReturnCallback(
+            fn($code) => ['USA' => 'US', 'US' => 'US', 'CAN' => 'CA', 'CA' => 'CA'][$code] ?? null
+        );
+        return $calculator;
+    }
 
     private function reconciler($response, ?ShippingTotalsCalculator $calculator = null, bool $clientThrows = false): CheckoutReconciler
     {
@@ -31,7 +41,7 @@ class CheckoutReconcilerTest extends TestCase
         return new CheckoutReconciler(
             $factory,
             $client,
-            $calculator ?: $this->createMock(ShippingTotalsCalculator::class)
+            $calculator ?: $this->calculator()
         );
     }
 
@@ -54,7 +64,7 @@ class CheckoutReconcilerTest extends TestCase
     public function testStandardCheckoutIsLeftUntouched(): void
     {
         [$quote] = $this->quote(true, false);
-        $calculator = $this->createMock(ShippingTotalsCalculator::class);
+        $calculator = $this->calculator();
         $calculator->expects($this->never())->method('applyAddress');
 
         $result = $this->reconciler(['checkout_status' => 'confirmed', 'shipping' => self::SHIPPING], $calculator)
@@ -66,9 +76,9 @@ class CheckoutReconcilerTest extends TestCase
     public function testExpressCheckoutAppliesAddressShippingMethodAndRecollectsTotals(): void
     {
         [$quote, $shipping, $billing] = $this->quote();
-        $calculator = $this->createMock(ShippingTotalsCalculator::class);
+        $calculator = $this->calculator();
         $calculator->expects($this->once())->method('applyAddress')->with($quote, $this->callback(
-            fn($a) => $a['line1'] === '633 Folsom St' && $a['zipcode'] === '94107' && $a['country'] === 'US'
+            fn($a) => $a['line1'] === '633 Folsom St' && $a['zipcode'] === '94107' && $a['country'] === 'USA'
         ));
         // setCollectShippingRates() is a magic setter that also lands in setData(), so record every call
         $setData = [];
@@ -80,6 +90,7 @@ class CheckoutReconcilerTest extends TestCase
         );
         $billing->expects($this->once())->method('addData')->with($this->callback(
             fn($d) => $d['city'] === 'San Francisco' && $d['email'] === 'jane@example.com'
+                && $d['country_id'] === 'US'
         ));
         $quote->expects($this->once())->method('setData')->with('customer_email', 'jane@example.com');
 
@@ -97,7 +108,7 @@ class CheckoutReconcilerTest extends TestCase
     public function testExpressResponseShapeFromAffirmWithoutBillingAddressOrShippingName(): void
     {
         [$quote, $shipping, $billing] = $this->quote();
-        $calculator = $this->createMock(ShippingTotalsCalculator::class);
+        $calculator = $this->calculator();
         $setData = [];
         $shipping->method('setData')->willReturnCallback(
             function ($key, $value = null) use (&$setData, $shipping) {
@@ -108,6 +119,7 @@ class CheckoutReconcilerTest extends TestCase
         $billing->expects($this->once())->method('addData')->with($this->callback(
             fn($d) => $d['firstname'] === 'Test' && $d['lastname'] === 'Profile'
                 && $d['city'] === 'San Francisco' && $d['telephone'] === '+1-317-522-4242'
+                && $d['country_id'] === 'US'
         ));
 
         $result = $this->reconciler([
@@ -135,7 +147,7 @@ class CheckoutReconcilerTest extends TestCase
             'checkout_status' => 'confirmed',
             'merchant' => ['checkout_variant' => 'express'],
             'shipping' => self::SHIPPING,
-        ], $this->createMock(ShippingTotalsCalculator::class))->reconcile($quote, 'tok', 'USA');
+        ], $this->calculator())->reconcile($quote, 'tok', 'USA');
     }
 
     public function testReadCheckoutFailureThrows(): void
@@ -160,6 +172,38 @@ class CheckoutReconcilerTest extends TestCase
             'checkout_status' => 'confirmed',
             'merchant' => ['checkout_variant' => 'express'],
             'shipping' => ['shipping_type' => 'gone_gone'] + self::SHIPPING,
+        ])->reconcile($quote, 'tok', 'USA');
+    }
+
+    public function testBillingCountryIsConvertedFromAffirmAlpha3ToMagentoCountryId(): void
+    {
+        [$quote, $shipping, $billing] = $this->quote();
+        $billing->expects($this->once())->method('addData')->with($this->callback(
+            fn($d) => $d['country_id'] === 'CA'
+        ));
+        $canadian = ['address' => ['line1' => '1 Yonge St', 'city' => 'Toronto', 'state' => 'ON', 'zipcode' => 'M5E 1E5', 'country' => 'CAN']];
+
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + $canadian,
+            'billing' => $canadian,
+        ])->reconcile($quote, 'tok', 'CAN');
+    }
+
+    public function testUnknownBillingCountryThrowsBeforeTouchingTheBillingAddress(): void
+    {
+        [$quote, $shipping, $billing] = $this->quote(true, false);
+        $billing->expects($this->never())->method('addData');
+        $nowhere = ['address' => ['line1' => '1 Main St', 'city' => 'X', 'state' => 'Y', 'zipcode' => '1', 'country' => 'ZZZ']];
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Unknown country');
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
+            'billing' => $nowhere,
         ])->reconcile($quote, 'tok', 'USA');
     }
 }
