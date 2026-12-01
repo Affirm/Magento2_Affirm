@@ -42,6 +42,7 @@ use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\Locale\Resolver;
 use Magento\Directory\Model\Currency;
 use Magento\Tax\Model\Config as TaxConfig;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Entity\Attribute\Source\FinancingProgramType;
 
 /**
@@ -118,6 +119,18 @@ class Config implements ConfigInterface
     public $storeId;
 
     /**
+     * @var Logger
+     */
+    private $logger;
+
+    /**
+     * Whether the invalid Express URL warning was already logged in this request
+     *
+     * @var bool
+     */
+    private $expressUrlWarningLogged = false;
+
+    /**
      * Store manager object
      *
      * @var \Magento\Store\Model\StoreManagerInterface
@@ -176,15 +189,18 @@ class Config implements ConfigInterface
      * @param Resolver              $store
      * @param Currency              $currency
      * @param TaxConfig             $taxConfig
+     * @param Logger                $logger
      */
     public function __construct(
         ScopeConfigInterface $scopeConfig,
         StoreManagerInterface $storeManager,
         Resolver $store,
         Currency $currency,
-        TaxConfig $taxConfig
+        TaxConfig $taxConfig,
+        Logger $logger
     )
     {
+        $this->logger = $logger;
         $this->scopeConfig = $scopeConfig;
         $this->storeManager = $storeManager;
         $this->_store = $store;
@@ -786,7 +802,38 @@ class Config implements ConfigInterface
      */
     public function isExpressCheckoutActive()
     {
-        return $this->isExpressCheckoutEnabled() && $this->getExpressShippingUrl() !== '';
+        if (!$this->isExpressCheckoutEnabled()) {
+            return false;
+        }
+        if ($this->getExpressShippingUrl() === '') {
+            $this->logInvalidExpressUrl();
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Warn (once per request) that Express is enabled but disabled at runtime by an unusable callback URL
+     *
+     * @return void
+     */
+    private function logInvalidExpressUrl()
+    {
+        if ($this->expressUrlWarningLogged) {
+            return;
+        }
+        $this->expressUrlWarningLogged = true;
+        $this->logger->warning(
+            'Affirm Express Checkout is enabled but hidden: the Shipping & Totals callback URL is empty or not https.',
+            [
+                'website_id' => $this->getExpressWebsiteId(),
+                'configured_url' => (string)$this->scopeConfig->getValue(
+                    'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url',
+                    ScopeInterface::SCOPE_WEBSITE,
+                    $this->getExpressWebsiteId()
+                )
+            ]
+        );
     }
 
     /**

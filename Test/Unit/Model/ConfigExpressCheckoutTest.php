@@ -1,6 +1,7 @@
 <?php
 namespace Astound\Affirm\Test\Unit\Model;
 
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
@@ -21,7 +22,7 @@ class ConfigExpressCheckoutTest extends TestCase
     /**
      * @param array $values config path => value
      */
-    private function config(array $values): Config
+    private function config(array $values, ?Logger $logger = null): Config
     {
         $scopeConfig = $this->createMock(ScopeConfigInterface::class);
         $scopeConfig->method('getValue')->willReturnCallback(
@@ -42,7 +43,8 @@ class ConfigExpressCheckoutTest extends TestCase
             $storeManager,
             $this->createMock(Resolver::class),
             $this->createMock(Currency::class),
-            $this->createMock(TaxConfig::class)
+            $this->createMock(TaxConfig::class),
+            $logger ?? $this->createMock(Logger::class)
         );
     }
 
@@ -116,5 +118,34 @@ class ConfigExpressCheckoutTest extends TestCase
         ]);
 
         $this->assertFalse($config->isExpressCheckoutActive());
+    }
+
+    public function testInvalidUrlLogsWarningOncePerRequest(): void
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('warning')->with(
+            $this->stringContains('callback URL is empty or not https'),
+            $this->callback(fn($ctx) => $ctx['website_id'] === self::WEBSITE_ID
+                && $ctx['configured_url'] === 'http://callbacks.example.com/path')
+        );
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutActive());
+        $this->assertFalse($config->isExpressCheckoutActive());
+    }
+
+    public function testNoWarningWhenExpressDisabledOrUrlValid(): void
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+
+        $this->assertFalse($this->config([self::URL_PATH => 'http://x.example.com'], $logger)->isExpressCheckoutActive());
+        $this->assertTrue($this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+        ], $logger)->isExpressCheckoutActive());
     }
 }
