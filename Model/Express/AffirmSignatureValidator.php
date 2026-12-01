@@ -69,9 +69,9 @@ class AffirmSignatureValidator
      */
     private function validateSignatures(array $signatures, $timestamp, $rawBody, $privateKey)
     {
-        $expected = hash_hmac('sha512', $timestamp . '.' . $rawBody, $privateKey);
+        $expectedSignature = hash_hmac('sha512', $timestamp . '.' . $rawBody, $privateKey);
         foreach ($signatures as $signature) {
-            if (hash_equals($expected, strtolower($signature))) {
+            if (hash_equals($expectedSignature, strtolower($signature))) {
                 return SignatureValidationResult::valid();
             }
         }
