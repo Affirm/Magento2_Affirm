@@ -31,14 +31,10 @@ class ConfigProviderTest extends TestCase
 
     private const STANDARD_KEYS = ['user_confirmation_url', 'user_cancel_url', 'user_confirmation_url_action'];
 
-    public function testExpressEnabledBuildsSeparateExpressMerchant()
+    public function testExpressEnabledExposesShippingUrl()
     {
         $config = $this->build(true, 'https://shop.example.com/affirm/shipping');
-        $this->assertSame('express', $config['expressMerchant']['checkout_variant']);
-        $this->assertSame(
-            'https://shop.example.com/affirm/shipping',
-            $config['expressMerchant']['shipping_and_totals_callback_url']
-        );
+        $this->assertSame('https://shop.example.com/affirm/shipping', $config['expressShippingUrl']);
         $this->assertTrue($config['expressCheckout']);
     }
 
@@ -48,11 +44,11 @@ class ConfigProviderTest extends TestCase
         $this->assertSame(self::STANDARD_KEYS, array_keys($config['merchant']));
     }
 
-    public function testExpressDisabledHasNoExpressMerchant()
+    public function testExpressDisabledHasNoShippingUrl()
     {
         $config = $this->build(false);
         $this->assertSame(self::STANDARD_KEYS, array_keys($config['merchant']));
-        $this->assertNull($config['expressMerchant']);
+        $this->assertNull($config['expressShippingUrl']);
         $this->assertFalse($config['expressCheckout']);
     }
 }

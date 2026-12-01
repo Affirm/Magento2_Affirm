@@ -67,7 +67,7 @@ define([
             this.prepareTotals();
             this.initMetadata();
             var data = {
-                merchant: _self.expressCheckout ? configData.expressMerchant : _self.merchant,
+                merchant: _self.expressCheckout ? _self.getExpressMerchant() : _self.merchant,
                 config: _self.config,
                 items: _self.items,
                 order_id: _self.order_id,
@@ -205,6 +205,18 @@ define([
                 result.email = customer.customerData.email;
             }
             return result;
+        },
+
+        /**
+         * Standard merchant block plus the Express-only fields
+         *
+         * @returns {Object}
+         */
+        getExpressMerchant: function() {
+            return $.extend({}, this.merchant, {
+                checkout_variant: 'express',
+                shipping_and_totals_callback_url: configData.expressShippingUrl
+            });
         },
 
         /**

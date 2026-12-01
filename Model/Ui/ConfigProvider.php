@@ -113,12 +113,7 @@ class ConfigProvider implements ConfigProviderInterface
                     ->getUrl('affirm/payment/cancel', ['_secure' => true]),
             'user_confirmation_url_action' => 'POST'
         ];
-        // Separate merchant block used only by the Express Checkout button
         $expressActive = $this->affirmConfig->isExpressCheckoutActive();
-        $expressMerchant = $expressActive ? array_merge($merchant, [
-            'checkout_variant' => 'express',
-            'shipping_and_totals_callback_url' => $this->affirmConfig->getExpressShippingUrl()
-        ]) : null;
 
         return [
             'payment' => [
@@ -130,9 +125,10 @@ class ConfigProvider implements ConfigProviderInterface
                     'apiKeyPublic' => $this->affirmConfig->getPublicApiKey(),
                     'apiUrl' => $this->affirmConfig->getApiUrl(),
                     'merchant' => $merchant,
-                    // Only signals that the Express button may be shown
+                    // Signals that the Express button may be shown; the JS adds the express
+                    // fields to the merchant block using this callback URL
                     'expressCheckout' => $expressActive,
-                    'expressMerchant' => $expressMerchant,
+                    'expressShippingUrl' => $expressActive ? $this->affirmConfig->getExpressShippingUrl() : null,
                     'config' => [
                         'financial_product_key' => null
                     ],
