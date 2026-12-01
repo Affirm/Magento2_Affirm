@@ -17,12 +17,11 @@ class ConfigExpressCheckoutTest extends TestCase
     private const ENABLE_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout';
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
     private const WEBSITE_ID = 3;
-    private const DEFAULT_URL = 'https://shop.example.com/affirm/express/shippingtotals';
 
     /**
      * @param array $values config path => value
      */
-    private function config(array $values, string $baseUrl = 'https://shop.example.com/'): Config
+    private function config(array $values): Config
     {
         $scopeConfig = $this->createMock(ScopeConfigInterface::class);
         $scopeConfig->method('getValue')->willReturnCallback(
@@ -35,7 +34,6 @@ class ConfigExpressCheckoutTest extends TestCase
 
         $store = $this->createMock(Store::class);
         $store->method('getWebsiteId')->willReturn(self::WEBSITE_ID);
-        $store->method('getBaseUrl')->willReturn($baseUrl);
         $storeManager = $this->createMock(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
@@ -58,16 +56,6 @@ class ConfigExpressCheckoutTest extends TestCase
         $this->assertTrue($this->config([self::ENABLE_PATH => '1'])->isExpressCheckoutEnabled());
     }
 
-    public function testEmptyUrlFallsBackToDefaultEndpoint(): void
-    {
-        $this->assertSame(self::DEFAULT_URL, $this->config([self::URL_PATH => '   '])->getExpressShippingUrl());
-    }
-
-    public function testUnsetUrlFallsBackToDefaultEndpoint(): void
-    {
-        $this->assertSame(self::DEFAULT_URL, $this->config([])->getExpressShippingUrl());
-    }
-
     public function testConfiguredHttpsUrlIsTrimmedAndReturned(): void
     {
         $config = $this->config([self::URL_PATH => '  https://callbacks.example.com/path  ']);
@@ -80,6 +68,12 @@ class ConfigExpressCheckoutTest extends TestCase
         $config = $this->config([self::URL_PATH => 'HTTPS://callbacks.example.com/path']);
 
         $this->assertSame('HTTPS://callbacks.example.com/path', $config->getExpressShippingUrl());
+    }
+
+    public function testEmptyOrUnsetUrlReturnsEmptyString(): void
+    {
+        $this->assertSame('', $this->config([self::URL_PATH => '   '])->getExpressShippingUrl());
+        $this->assertSame('', $this->config([])->getExpressShippingUrl());
     }
 
     #[DataProvider('nonHttpsUrls')]
@@ -97,16 +91,14 @@ class ConfigExpressCheckoutTest extends TestCase
         ];
     }
 
-    public function testDefaultUrlOnNonHttpsStoreIsRejected(): void
-    {
-        $config = $this->config([], 'http://shop.example.com/');
-
-        $this->assertSame('', $config->getExpressShippingUrl());
-    }
-
     public function testActiveWhenEnabledWithValidUrl(): void
     {
-        $this->assertTrue($this->config([self::ENABLE_PATH => '1'])->isExpressCheckoutActive());
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+        ]);
+
+        $this->assertTrue($config->isExpressCheckoutActive());
     }
 
     public function testNotActiveWhenDisabled(): void

@@ -764,7 +764,8 @@ class Config implements ConfigInterface
     }
 
     /**
-     * Shipping & Totals callback URL for Express Checkout (https only, defaults to the store endpoint when not configured, empty if invalid)
+     * Shipping & Totals callback URL for Express Checkout. The default comes from config.xml and the admin
+     * backend model validates saved values; this only guards values that bypass it (https only, empty if invalid)
      *
      * @return string
      */
@@ -775,10 +776,6 @@ class Config implements ConfigInterface
             ScopeInterface::SCOPE_WEBSITE,
             $this->getExpressWebsiteId()
         ));
-        if ($url === '') {
-            $url = $this->storeManager->getStore()->getBaseUrl(\Magento\Framework\UrlInterface::URL_TYPE_LINK, true)
-                . 'affirm/express/shippingtotals';
-        }
         return stripos($url, 'https://') === 0 ? $url : '';
     }
 
