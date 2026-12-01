@@ -254,12 +254,12 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             'platform_affirm' => $this->moduleResource->getDbVersion('Astound_Affirm'),
             'mode' => $this->affirmConfig->getCheckoutFlowType()
         ];
-        // Express payload only for the Express button; the standard flow never depends on the config
-        if ($express && $this->affirmConfig->isExpressCheckoutActive()) {
-            $response['express_checkout'] = true;
-            // Item cost after discounts, before tax and shipping, in cents
-            $response['metadata']['subtotal'] = $util->formatToCents($this->quote->getBaseSubtotalWithDiscount());
-        }
+        $response = $this->applyExpressPayload(
+            $response,
+            $express,
+            $this->quote->getBaseSubtotalWithDiscount(),
+            $util
+        );
         $financingProgramValue = $this->helper->getFinancingProgramValue();
         if ($financingProgramValue) {
             $response['financing_program'] = $financingProgramValue;
@@ -268,6 +268,26 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         $log['response'] = $response;
         $this->logger->debug('Astound\Affirm\Model\AffirmCheckoutManager::initCheckout', $log);
         return json_encode($response);
+    }
+
+    /**
+     * Add the Express-only fields to the init payload. Only for the Express button with an active Express
+     * config; the standard flow never depends on the config. Expects $response['metadata'] to be set.
+     *
+     * @param array $response
+     * @param bool $express True only when started from the Express Checkout button
+     * @param float $baseSubtotalWithDiscount Item cost after discounts, before tax and shipping
+     * @param Util $util
+     * @return array
+     */
+    protected function applyExpressPayload(array $response, $express, $baseSubtotalWithDiscount, Util $util)
+    {
+        if (!$express || !$this->affirmConfig->isExpressCheckoutActive()) {
+            return $response;
+        }
+        $response['express_checkout'] = true;
+        $response['metadata']['subtotal'] = $util->formatToCents($baseSubtotalWithDiscount);
+        return $response;
     }
 
     private function getShippingAddress(){
