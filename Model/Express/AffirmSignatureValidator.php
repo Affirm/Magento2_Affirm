@@ -113,7 +113,8 @@ class AffirmSignatureValidator
         }
         $timestamp = $parts['t'] ?? '';
         $signatures = array_filter(explode('=', $parts['v0'] ?? ($parts['v1'] ?? '')), 'strlen');
-        return new AffirmSignatureHeader($timestamp, $signatures, ctype_digit($timestamp) && $signatures);
+        $isValid = ctype_digit($timestamp) && $signatures;
+        return new AffirmSignatureHeader($timestamp, $signatures, $isValid);
     }
 
     /**
