@@ -106,13 +106,6 @@ class ConfigProvider implements ConfigProviderInterface
      */
     public function getConfig()
     {
-        $merchant = [
-            'user_confirmation_url' => $this->urlBuilder
-                    ->getUrl('affirm/payment/confirm', ['_secure' => true]),
-            'user_cancel_url' => $this->urlBuilder
-                    ->getUrl('affirm/payment/cancel', ['_secure' => true]),
-            'user_confirmation_url_action' => 'POST'
-        ];
         $expressActive = $this->affirmConfig->isExpressCheckoutActive();
 
         return [
@@ -124,7 +117,13 @@ class ConfigProvider implements ConfigProviderInterface
                     ],
                     'apiKeyPublic' => $this->affirmConfig->getPublicApiKey(),
                     'apiUrl' => $this->affirmConfig->getApiUrl(),
-                    'merchant' => $merchant,
+                    'merchant' => [
+                        'user_confirmation_url' => $this->urlBuilder
+                                ->getUrl('affirm/payment/confirm', ['_secure' => true]),
+                        'user_cancel_url' => $this->urlBuilder
+                                ->getUrl('affirm/payment/cancel', ['_secure' => true]),
+                        'user_confirmation_url_action' => 'POST'
+                    ],
                     // Signals that the Express button may be shown; the JS adds the express
                     // fields to the merchant block using this callback URL
                     'expressCheckout' => $expressActive,
