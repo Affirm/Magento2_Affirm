@@ -69,7 +69,7 @@ define([
             this.prepareTotals();
             this.initMetadata();
             var data = {
-                merchant: _self.expressCheckout ? _self.getExpressMerchant() : _self.merchant,
+                merchant: _self.expressCheckout ? _self.getExpressMerchantVariant() : _self.merchant,
                 config: _self.config,
                 items: _self.items,
                 order_id: _self.order_id,
@@ -214,7 +214,7 @@ define([
          *
          * @returns {Object}
          */
-        getExpressMerchant: function() {
+        getExpressMerchantVariant: function() {
             return _.extend({}, this.merchant, {
                 checkout_variant: EXPRESS_CHECKOUT_VARIANT,
                 shipping_and_totals_callback_url: configData.expressShippingUrl
