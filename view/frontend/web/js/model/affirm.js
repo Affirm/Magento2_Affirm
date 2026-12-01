@@ -238,6 +238,13 @@ define([
             // Per-call: express only when the Express button asked for it and the
             // server confirmed it is active. Standard checkout is never affected.
             this.expressCheckout = !!(express && configData.expressCheckout && data.express_checkout);
+            if (express && !this.expressCheckout) {
+                // Falls back to the standard checkout; make a dropped flag (e.g. request body stripped
+                // by a proxy) or an inactive Express config visible instead of failing silently
+                window.console.warn(
+                    'Affirm Express Checkout was requested but not confirmed by the server; using standard checkout.'
+                );
+            }
             if (data.discounts) {
                 this.setDiscounts(data.discounts);
             }
