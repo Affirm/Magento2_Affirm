@@ -96,7 +96,8 @@ class AffirmSignatureValidator
     }
 
     /**
-     * Split "t=<ts>,v0=<hash>[=<hash>]" (or v1=) into its fields. The result is valid only when the timestamp is
+     * Split "t=<ts>,v0=<hash>[=<hash>]" into its fields. Hashes are collected from both the v0 and the v1 field, so a
+     * header carrying a hash in either (or both) is read in full. The result is valid only when the timestamp is
      * all digits and at least one signature is present; missing parts come back empty.
      *
      * @param string $header
@@ -112,7 +113,11 @@ class AffirmSignatureValidator
             }
         }
         $timestamp = $parts['t'] ?? '';
-        $signatures = array_filter(explode('=', $parts['v0'] ?? ($parts['v1'] ?? '')), 'strlen');
+        $signatures = [];
+        foreach (['v0', 'v1'] as $name) {
+            $signatures = array_merge($signatures, explode('=', $parts[$name] ?? ''));
+        }
+        $signatures = array_values(array_filter($signatures, 'strlen'));
         $isValid = ctype_digit($timestamp) && $signatures;
         return new AffirmSignatureHeader($timestamp, $signatures, $isValid);
     }

@@ -98,6 +98,24 @@ class AffirmSignatureValidatorTest extends TestCase
         $this->assertAccepted($header);
     }
 
+    public function testHeaderCarryingBothV0AndV1AcceptsWhenOnlyV1Matches()
+    {
+        $header = 't=' . self::NOW . ',v0=' . $this->hash(self::BODY, 'rotated-out-key') . ',v1=' . $this->hash();
+        $this->assertAccepted($header);
+    }
+
+    public function testEmptyV0DoesNotHideAMatchingV1()
+    {
+        $header = 't=' . self::NOW . ',v0=,v1=' . $this->hash();
+        $this->assertAccepted($header);
+    }
+
+    public function testHeaderCarryingBothV0AndV1RejectsWhenNeitherMatches()
+    {
+        $header = 't=' . self::NOW . ',v0=' . $this->hash(self::BODY, 'key-a') . ',v1=' . $this->hash(self::BODY, 'key-b');
+        $this->assertRejected($header, self::BODY, self::KEY, Errors::SIGNATURE_MISMATCH);
+    }
+
     /**
      * @dataProvider unusableTimestamps
      */
