@@ -5,7 +5,7 @@ use Astound\Affirm\Model\Config;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Locale\Resolver;
-use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\Store;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Tax\Model\Config as TaxConfig;
@@ -33,7 +33,7 @@ class ConfigExpressCheckoutTest extends TestCase
             }
         );
 
-        $store = $this->createMock(StoreInterface::class);
+        $store = $this->createMock(Store::class);
         $store->method('getWebsiteId')->willReturn(self::WEBSITE_ID);
         $store->method('getBaseUrl')->willReturn($baseUrl);
         $storeManager = $this->createMock(StoreManagerInterface::class);
