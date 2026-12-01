@@ -257,8 +257,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         // Express payload only for the Express button; the standard flow never depends on the config
         if ($express && $this->affirmConfig->isExpressCheckoutActive()) {
             $response['express_checkout'] = true;
-            // Item cost before tax and shipping, in cents
-            $response['metadata']['subtotal'] = $util->formatToCents($this->quote->getBaseSubtotal());
+            // Item cost after discounts, before tax and shipping, in cents
+            $response['metadata']['subtotal'] = $util->formatToCents($this->quote->getBaseSubtotalWithDiscount());
         }
         $financingProgramValue = $this->helper->getFinancingProgramValue();
         if ($financingProgramValue) {
