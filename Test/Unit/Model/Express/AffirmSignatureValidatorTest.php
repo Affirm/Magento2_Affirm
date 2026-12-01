@@ -77,15 +77,77 @@ class AffirmSignatureValidatorTest extends TestCase
         $this->assertAccepted($header);
     }
 
-    public function testHeaderWithoutAnyHashIsRejected()
+    public function testHeaderWithEmptyHashIsRejectedAsMalformed()
     {
-        $this->assertRejected('t=' . self::NOW . ',v0=');
-        $this->assertRejected('t=' . self::NOW);
+        $this->assertRejected('t=' . self::NOW . ',v0=', self::BODY, self::KEY, Errors::SIGNATURE_MALFORMED);
+    }
+
+    public function testHeaderWithoutAnyHashFieldIsRejectedAsMalformed()
+    {
+        $this->assertRejected('t=' . self::NOW, self::BODY, self::KEY, Errors::SIGNATURE_MALFORMED);
     }
 
     public function testTamperedBodyRejected()
     {
-        $this->assertRejected($this->header(), self::BODY . ' ');
+        $this->assertRejected($this->header(), self::BODY . ' ', self::KEY, Errors::SIGNATURE_MISMATCH);
+    }
+
+    public function testHeaderCarryingBothV0AndV1AcceptsWhenV0Matches()
+    {
+        $header = 't=' . self::NOW . ',v0=' . $this->hash() . ',v1=' . $this->hash(self::BODY, 'other-key');
+        $this->assertAccepted($header);
+    }
+
+    /**
+     * @dataProvider unusableTimestamps
+     */
+    public function testNonNumericOrNegativeTimestampIsRejectedAsMalformed(string $timestamp)
+    {
+        $header = 't=' . $timestamp . ',v0=' . $this->hash();
+        $this->assertRejected($header, self::BODY, self::KEY, Errors::SIGNATURE_MALFORMED);
+    }
+
+    public function unusableTimestamps(): array
+    {
+        return [
+            'letters' => ['abc'],
+            'negative' => ['-1700000000'],
+            'decimal' => ['1700000000.5'],
+            'empty' => [''],
+            'contains a space' => ['1700 000000'],
+        ];
+    }
+
+    public function testTimestampExactlyAtThePastToleranceIsAccepted()
+    {
+        $this->assertAccepted($this->header(self::BODY, self::KEY, self::NOW - AffirmSignatureValidator::TOLERANCE_SECONDS));
+    }
+
+    public function testTimestampOneSecondPastTheToleranceInThePastIsRejected()
+    {
+        $t = self::NOW - AffirmSignatureValidator::TOLERANCE_SECONDS - 1;
+        $this->assertRejected($this->header(self::BODY, self::KEY, $t), self::BODY, self::KEY, Errors::TIMESTAMP_OUT_OF_RANGE);
+    }
+
+    public function testFutureTimestampExactlyAtTheToleranceIsAccepted()
+    {
+        $this->assertAccepted($this->header(self::BODY, self::KEY, self::NOW + AffirmSignatureValidator::TOLERANCE_SECONDS));
+    }
+
+    public function testFutureTimestampOneSecondPastTheToleranceIsRejected()
+    {
+        $t = self::NOW + AffirmSignatureValidator::TOLERANCE_SECONDS + 1;
+        $this->assertRejected($this->header(self::BODY, self::KEY, $t), self::BODY, self::KEY, Errors::TIMESTAMP_OUT_OF_RANGE);
+    }
+
+    public function testMissingKeyIsReportedBeforeAMalformedHeader()
+    {
+        $this->assertRejected('garbage', self::BODY, '', Errors::API_KEY_NOT_CONFIGURED);
+    }
+
+    public function testMissingHeaderIsReportedBeforeAMissingKey()
+    {
+        $this->assertRejected('', self::BODY, '', Errors::SIGNATURE_MISSING);
     }
 
     public function testWrongKeyRejected()
