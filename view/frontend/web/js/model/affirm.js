@@ -40,9 +40,9 @@ define([
     'Magento_Customer/js/model/customer'
 ], function (_, quote, url, customer) {
     'use strict';
-    var configData = window.checkoutConfig.payment['affirm_gateway'],
-        // checkout_variant value Affirm expects for Express Checkout
-        EXPRESS_CHECKOUT_VARIANT = 'express';
+    var configData = window.checkoutConfig.payment['affirm_gateway'];
+    // checkout_variant value Affirm expects for Express Checkout
+    var EXPRESS_CHECKOUT_VARIANT = 'express';
     return {
         items: [],
         shipping: null,
