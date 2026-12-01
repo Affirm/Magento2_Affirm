@@ -22,7 +22,8 @@ class ConfigPluginTest extends TestCase
             'script' => 'https://cdn1.affirm.com/js/v2/affirm.js',
             'locale' => 'en_US',
             'countryCode' => 'USA',
-            'expressMerchant' => ['checkout_variant' => 'express']
+            'merchant' => ['user_cancel_url' => '/cancel'],
+            'expressShippingUrl' => 'https://shop.example.com/affirm/express/shippingtotals'
         ]]]);
         $store = $this->createMock(StoreInterface::class);
         $store->method('getCode')->willReturn('default');
@@ -40,6 +41,11 @@ class ConfigPluginTest extends TestCase
         $this->assertSame('default', $result['affirmExpress']['storeCode']);
         $this->assertSame('pk', $result['affirmExpress']['publicApiKey']);
         $this->assertSame('express', $result['affirmExpress']['merchant']['checkout_variant']);
+        $this->assertSame('/cancel', $result['affirmExpress']['merchant']['user_cancel_url']);
+        $this->assertSame(
+            'https://shop.example.com/affirm/express/shippingtotals',
+            $result['affirmExpress']['merchant']['shipping_and_totals_callback_url']
+        );
         $this->assertSame('<div>layout</div>', $result['affirmExpress']['layout']);
     }
 

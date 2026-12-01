@@ -49,7 +49,11 @@ class ConfigPlugin
             'script' => $gateway['script'],
             'locale' => $gateway['locale'],
             'countryCode' => $gateway['countryCode'],
-            'merchant' => $gateway['expressMerchant'],
+            // Standard merchant block plus the Express-only fields (mirrors model/affirm.js getExpressMerchant)
+            'merchant' => array_merge($gateway['merchant'], [
+                'checkout_variant' => 'express',
+                'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
+            ]),
             'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout()
         ];
         return $result;
