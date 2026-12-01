@@ -213,7 +213,7 @@ define([
          * @returns {Object}
          */
         getExpressMerchant: function() {
-            return $.extend({}, this.merchant, {
+            return _.extend({}, this.merchant, {
                 checkout_variant: 'express',
                 shipping_and_totals_callback_url: configData.expressShippingUrl
             });
