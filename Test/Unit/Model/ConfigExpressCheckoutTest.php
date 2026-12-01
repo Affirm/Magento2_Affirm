@@ -16,6 +16,7 @@ class ConfigExpressCheckoutTest extends TestCase
 {
     private const ENABLE_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout';
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
+    private const WEBSITE_ID = 3;
     private const DEFAULT_URL = 'https://shop.example.com/affirm/express/shippingtotals';
 
     /**
@@ -25,13 +26,15 @@ class ConfigExpressCheckoutTest extends TestCase
     {
         $scopeConfig = $this->createMock(ScopeConfigInterface::class);
         $scopeConfig->method('getValue')->willReturnCallback(
-            function ($path, $scope = null) use ($values) {
+            function ($path, $scope = null, $scopeCode = null) use ($values) {
                 $this->assertSame(ScopeInterface::SCOPE_WEBSITE, $scope);
+                $this->assertSame(self::WEBSITE_ID, $scopeCode);
                 return $values[$path] ?? null;
             }
         );
 
         $store = $this->createMock(StoreInterface::class);
+        $store->method('getWebsiteId')->willReturn(self::WEBSITE_ID);
         $store->method('getBaseUrl')->willReturn($baseUrl);
         $storeManager = $this->createMock(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);

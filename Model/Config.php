@@ -740,6 +740,16 @@ class Config implements ConfigInterface
     }
 
     /**
+     * Website id of the current store, so Express settings are read from an explicit scope
+     *
+     * @return int
+     */
+    private function getExpressWebsiteId()
+    {
+        return (int)$this->storeManager->getStore()->getWebsiteId();
+    }
+
+    /**
      * Whether Express Checkout is enabled for the current website scope
      *
      * @return bool
@@ -748,7 +758,8 @@ class Config implements ConfigInterface
     {
         return (bool)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/enable_express_checkout',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         );
     }
 
@@ -761,7 +772,8 @@ class Config implements ConfigInterface
     {
         $url = trim((string)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         ));
         if ($url === '') {
             $url = $this->storeManager->getStore()->getBaseUrl(\Magento\Framework\UrlInterface::URL_TYPE_LINK, true)
