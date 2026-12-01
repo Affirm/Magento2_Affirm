@@ -54,7 +54,22 @@ class AffirmSignatureValidator
             );
         }
 
-        $expected = hash_hmac('sha512', $timestamp . '.' . $rawBody, (string)$privateKey);
+        return $this->validateSignatures($signatures, $timestamp, $rawBody, (string)$privateKey);
+    }
+
+    /**
+     * Valid when the HMAC of "<timestamp>.<raw body>" made with the private key equals any of the header's hashes
+     * (a second hash is only present while the merchant has two active keys).
+     *
+     * @param string[] $signatures Hex hashes from the header
+     * @param string $timestamp Unix timestamp from the header (digits only)
+     * @param string $rawBody Exact request body bytes as received
+     * @param string $privateKey Merchant Private API Key
+     * @return SignatureValidationResult
+     */
+    private function validateSignatures(array $signatures, $timestamp, $rawBody, $privateKey)
+    {
+        $expected = hash_hmac('sha512', $timestamp . '.' . $rawBody, $privateKey);
         foreach ($signatures as $signature) {
             if (hash_equals($expected, strtolower($signature))) {
                 return SignatureValidationResult::valid();
