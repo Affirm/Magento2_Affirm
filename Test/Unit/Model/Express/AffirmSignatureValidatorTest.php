@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\AffirmSignatureValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AffirmSignatureValidatorTest extends TestCase
@@ -116,16 +117,14 @@ class AffirmSignatureValidatorTest extends TestCase
         $this->assertRejected($header, self::BODY, self::KEY, Errors::SIGNATURE_MISMATCH);
     }
 
-    /**
-     * @dataProvider unusableTimestamps
-     */
+    #[DataProvider('unusableTimestamps')]
     public function testNonNumericOrNegativeTimestampIsRejectedAsMalformed(string $timestamp)
     {
         $header = 't=' . $timestamp . ',v0=' . $this->hash();
         $this->assertRejected($header, self::BODY, self::KEY, Errors::SIGNATURE_MALFORMED);
     }
 
-    public function unusableTimestamps(): array
+    public static function unusableTimestamps(): array
     {
         return [
             'letters' => ['abc'],
