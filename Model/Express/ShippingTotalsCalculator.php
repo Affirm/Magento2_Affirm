@@ -406,6 +406,25 @@ class ShippingTotalsCalculator
     }
 
     /**
+     * Affirm sends ISO 3166-1 alpha-3 country codes (USA / CAN); Magento's address country_id is alpha-2.
+     * Accepts either and returns the Magento country id, or null when the country is unknown.
+     *
+     * @param string $code
+     * @return string|null
+     */
+    public function resolveCountryId($code)
+    {
+        // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
+        // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
+        try {
+            $countryId = $this->countryFactory->create()->loadByCode(trim((string)$code))->getCountryId();
+        } catch (LocalizedException $e) {
+            return null;
+        }
+        return $countryId ?: null;
+    }
+
+    /**
      * Look up the country Affirm sent and check the store ships there.
      *
      * @param \Magento\Quote\Model\Quote $quote
@@ -414,14 +433,7 @@ class ShippingTotalsCalculator
      */
     private function resolveCountry($quote, ShippingAddress $shipping)
     {
-        // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
-        // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
-        try {
-            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping->getCountry()));
-            $countryId = $country->getCountryId();
-        } catch (LocalizedException $e) {
-            $countryId = null;
-        }
+        $countryId = $this->resolveCountryId($shipping->getCountry());
         if (!$countryId) {
             return CountryResolution::failed(
                 Errors::INVALID_SHIPPING_ADDRESS,
