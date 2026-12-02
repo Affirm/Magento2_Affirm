@@ -846,7 +846,8 @@ class Config implements ConfigInterface
     {
         return $this->isExpressCheckoutActive() && (bool)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         );
     }
 
@@ -859,7 +860,8 @@ class Config implements ConfigInterface
     {
         $layout = trim((string)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/minicart_layout',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         ));
 
         return $layout !== '' ? $layout : MinicartLayout::getDefaultLayout();
