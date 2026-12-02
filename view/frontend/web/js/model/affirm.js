@@ -76,7 +76,6 @@ define([
                 shipping_amount: _self.shippingAmount,
                 tax_amount: _self.tax_amount,
                 total: _self.total,
-                shipping: _self.prepareAddress('shipping'),
                 billing: _self.prepareAddress('billing'),
                 discounts: _self.discounts,
                 metadata: _self.metadata,
@@ -85,9 +84,11 @@ define([
                 country_code: _self.country_code
             };
             if (_self.expressCheckout) {
-                // Express Checkout: Affirm collects shipping and computes totals via the callback
-                delete data.shipping;
+                // Express Checkout: Affirm collects shipping and computes totals via the callback. The shipping
+                // address is not built here: the cart may not have one yet and prepareAddress would throw.
                 delete data.total;
+            } else {
+                data.shipping = _self.prepareAddress('shipping');
             }
             return data;
         },
