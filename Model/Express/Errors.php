@@ -7,6 +7,9 @@ namespace Astound\Affirm\Model\Express;
  */
 final class Errors
 {
+    const ORDER_NOT_FOUND = 'ORDER_NOT_FOUND';
+    const CURRENCY_MISMATCH = 'CURRENCY_MISMATCH';
+
     /** Reasons a signature is rejected (SignatureValidationResult::getReason()); logged, never sent to the caller. */
     const SIGNATURE_MISSING = 'SIGNATURE_MISSING';
     const API_KEY_NOT_CONFIGURED = 'API_KEY_NOT_CONFIGURED';
