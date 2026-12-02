@@ -18,6 +18,7 @@ class ConfigExpressCheckoutTest extends TestCase
 {
     private const ENABLE_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout';
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
+    private const MINICART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart';
     private const LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/minicart_layout';
     private const WEBSITE_ID = 3;
 
@@ -30,10 +31,7 @@ class ConfigExpressCheckoutTest extends TestCase
         $scopeConfig->method('getValue')->willReturnCallback(
             function ($path, $scope = null, $scopeCode = null) use ($values) {
                 $this->assertSame(ScopeInterface::SCOPE_WEBSITE, $scope);
-                // The layout is read for the website of the current store, so no scope code is passed for it
-                if ($path !== self::LAYOUT_PATH) {
-                    $this->assertSame(self::WEBSITE_ID, $scopeCode);
-                }
+                $this->assertSame(self::WEBSITE_ID, $scopeCode);
                 return $values[$path] ?? null;
             }
         );
@@ -177,5 +175,39 @@ class ConfigExpressCheckoutTest extends TestCase
         $config = $this->config([self::LAYOUT_PATH => "  <div>mine</div>\n"]);
 
         $this->assertSame('<div>mine</div>', $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public function testMinicartActiveWhenExpressIsActiveAndTheMinicartIsEnabled(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ]);
+
+        $this->assertTrue($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartNotActiveWhenItsOwnSettingIsOff(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::MINICART_PATH => '0',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartNotActiveWhenExpressIsNotActive(): void
+    {
+        // The minicart setting alone is not enough: without a usable callback URL there is nothing to call
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
     }
 }
