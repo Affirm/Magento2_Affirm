@@ -69,10 +69,13 @@ define([
             this.prepareTotals();
             this.initMetadata();
             var data = _self.getBaseData();
-            if (!_self.expressCheckout) {
-                // Express Checkout leaves these out: Affirm collects the shipping address and computes the shipping
-                // amount, tax and total through the callback, so there is nothing to send yet (and the cart may not
-                // have a shipping address, which prepareAddress cannot handle).
+            if (_self.expressCheckout) {
+                // Express Checkout sends no shipping address, shipping amount, tax or total: Affirm collects the
+                // address and computes the amounts through the callback, and the cart may not have a shipping
+                // address (prepareAddress cannot handle that).
+                data.merchant = _self.getExpressMerchantVariant();
+            } else {
+                data.merchant = _self.merchant;
                 data.shipping_amount = _self.shippingAmount;
                 data.tax_amount = _self.tax_amount;
                 data.total = _self.total;
@@ -89,7 +92,6 @@ define([
         getBaseData: function() {
             var _self = this;
             return {
-                merchant: _self.expressCheckout ? _self.getExpressMerchantVariant() : _self.merchant,
                 config: _self.config,
                 items: _self.items,
                 order_id: _self.order_id,
