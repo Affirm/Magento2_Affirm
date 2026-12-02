@@ -11,12 +11,16 @@ use Magento\Catalog\Model\Product;
 use Magento\Checkout\Model\Session;
 use Magento\Directory\Model\Region;
 use Magento\Framework\App\ProductMetadataInterface;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Module\ResourceInterface;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Address;
 use Magento\Quote\Model\Quote\Item;
+use Magento\Quote\Model\Quote\Payment;
 use PHPUnit\Framework\TestCase;
 
 class AffirmCheckoutManagerExpressTest extends TestCase
@@ -137,5 +141,72 @@ class AffirmCheckoutManagerExpressTest extends TestCase
         );
 
         $this->assertArrayNotHasKey('items', $response);
+    }
+
+    /**
+     * Run initCheckout() on a quote whose payment method answers the country check with $countryAllowed.
+     *
+     * @return string The JSON payload
+     * @throws LocalizedException When the billing country is rejected
+     */
+    private function initCheckout(bool $express, bool $countryAllowed): string
+    {
+        $method = $this->createMock(MethodInterface::class);
+        $method->method('canUseForCountry')->willReturn($countryAllowed);
+        $method->expects($express ? $this->never() : $this->once())->method('canUseForCountry');
+        $payment = $this->createMock(Payment::class);
+        $payment->method('getMethodInstance')->willReturn($method);
+
+        $quote = $this->createMock(Quote::class);
+        $quote->method('getShippingAddress')->willReturn($this->createMock(Address::class));
+        $quote->method('getBillingAddress')->willReturn($this->createMock(Address::class));
+        $quote->method('getPayment')->willReturn($payment);
+        $quote->method('getAllVisibleItems')->willReturn([]);
+        $session = $this->createMock(Session::class);
+        $session->method('getQuote')->willReturn($quote);
+
+        $affirmConfig = $this->createMock(Config::class);
+        $affirmConfig->method('isExpressCheckoutActive')->willReturn(true);
+        $affirmConfig->method('getCurrency')->willReturn('USD');
+
+        $manager = new AffirmCheckoutManager(
+            $session,
+            $this->createMock(CartRepositoryInterface::class),
+            $this->createMock(ProductMetadataInterface::class),
+            $this->createMock(ResourceInterface::class),
+            $this->createMock(ObjectManagerInterface::class),
+            $this->createMock(FinancingProgram::class),
+            $affirmConfig,
+            $this->createMock(Logger::class),
+            $this->createMock(Region::class),
+            $this->createMock(ImageHelper::class)
+        );
+
+        return $manager->initCheckout($express);
+    }
+
+    public function testExpressInitSkipsTheBillingCountryCheck(): void
+    {
+        // The country check would reject this, but Express has no billing address yet, so it is never made
+        $response = $this->initCheckout(true, false);
+
+        $this->assertTrue(json_decode($response, true)['express_checkout']);
+    }
+
+    public function testStandardInitStillRejectsADisallowedBillingCountry(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Your billing country isn\'t allowed by Affirm.');
+
+        $this->initCheckout(false, false);
+    }
+
+    public function testStandardInitWithAnAllowedBillingCountryReturnsThePayload(): void
+    {
+        $response = $this->initCheckout(false, true);
+
+        $payload = json_decode($response, true);
+        $this->assertArrayNotHasKey('express_checkout', $payload);
+        $this->assertSame('USD', $payload['currency']);
     }
 }

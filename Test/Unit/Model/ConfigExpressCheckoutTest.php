@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Locale\Resolver;
@@ -17,6 +18,7 @@ class ConfigExpressCheckoutTest extends TestCase
 {
     private const ENABLE_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout';
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
+    private const LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/minicart_layout';
     private const WEBSITE_ID = 3;
 
     /**
@@ -147,5 +149,30 @@ class ConfigExpressCheckoutTest extends TestCase
             self::ENABLE_PATH => '1',
             self::URL_PATH => 'https://callbacks.example.com/path',
         ], $logger)->isExpressCheckoutActive());
+    }
+
+    #[DataProvider('blankLayouts')]
+    public function testBlankMinicartLayoutFallsBackToTheDefault(?string $stored): void
+    {
+        $config = $this->config([self::LAYOUT_PATH => $stored]);
+
+        $this->assertSame(MinicartLayout::getDefaultLayout(), $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public static function blankLayouts(): array
+    {
+        return [
+            'not set' => [null],
+            'empty' => [''],
+            'spaces' => ['   '],
+            'newlines and tabs' => ["\n\t \n"],
+        ];
+    }
+
+    public function testConfiguredMinicartLayoutIsReturnedTrimmed(): void
+    {
+        $config = $this->config([self::LAYOUT_PATH => "  <div>mine</div>\n"]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutMinicartLayout());
     }
 }
