@@ -38,3 +38,16 @@
     height: 22px;
     width: auto;
 }
+
+/* The logo is the visible label; the text is for screen readers */
+.affirm-express-checkout .affirm-express-checkout-label {
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
