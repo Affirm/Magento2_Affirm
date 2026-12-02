@@ -37,9 +37,13 @@ class QuoteResolver
      */
     public function resolve($orderId, $currency)
     {
+        // Reserved order ids come from per-store sequences, so two stores can have an active quote with the same id.
+        // The quote must belong to the store the callback URL was served from, and that has to be part of the query:
+        // with a page size of 1, another store's quote could be returned first and hide this store's quote.
         $criteria = $this->searchCriteriaBuilder
             ->addFilter('reserved_order_id', $orderId)
             ->addFilter('is_active', 1)
+            ->addFilter('store_id', (int)$this->storeManager->getStore()->getId())
             ->setPageSize(1)
             ->create();
         $quotes = $this->cartRepository->getList($criteria)->getItems();
@@ -47,8 +51,7 @@ class QuoteResolver
         // An empty result becomes null (reset([]) would give false) and is rejected as ORDER_NOT_FOUND below.
         $quote = $quotes ? reset($quotes) : null;
 
-        // The quote must belong to the store the callback URL was served from
-        if (!$quote || (int)$quote->getStoreId() !== (int)$this->storeManager->getStore()->getId()) {
+        if (!$quote) {
             return QuoteResolution::failed(Errors::ORDER_NOT_FOUND, 'No active order found for order_id');
         }
 

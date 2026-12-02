@@ -80,7 +80,16 @@ class QuoteResolverTest extends TestCase
         $this->assertTrue($resolution->isResolved());
         $this->assertNull($resolution->getError());
         $this->assertSame($quote, $resolution->getQuote());
-        $this->assertSame(['reserved_order_id' => '000000017', 'is_active' => 1], $this->filters);
+        $this->assertSame(['reserved_order_id' => '000000017', 'is_active' => 1, 'store_id' => 1], $this->filters);
+    }
+
+    public function testOnlyTheStoreTheCallbackWasServedFromIsSearched()
+    {
+        // Reserved order ids repeat across stores, so the store has to be in the query itself: with a page size of 1
+        // another store's quote could otherwise come back first and hide this store's quote.
+        $this->resolver([42 => $this->quote(3)], 3)->resolve('000000017', 'USD');
+
+        $this->assertSame(3, $this->filters['store_id']);
     }
 
     public function testCurrencyIsMatchedCaseInsensitively()
@@ -103,16 +112,6 @@ class QuoteResolverTest extends TestCase
         );
     }
 
-    public function testQuoteOfAnotherStoreIsOrderNotFound()
-    {
-        $this->assertRejected(
-            $this->resolver([42 => $this->quote(2)], 1),
-            'USD',
-            Errors::ORDER_NOT_FOUND,
-            'No active order found for order_id'
-        );
-    }
-
     public function testCurrencyDifferentFromTheQuotesIsCurrencyMismatch()
     {
         $this->assertRejected(
@@ -127,7 +126,7 @@ class QuoteResolverTest extends TestCase
     public function testOrderNotFoundIsReportedBeforeAQuoteCurrencyMismatch()
     {
         $this->assertRejected(
-            $this->resolver([42 => $this->quote(2, 'USD')], 1),
+            $this->resolver([]),
             'CAD',
             Errors::ORDER_NOT_FOUND,
             'No active order found for order_id'
