@@ -68,14 +68,31 @@ define([
             this.prepareItems();
             this.prepareTotals();
             this.initMetadata();
-            var data = {
+            var data = _self.getBaseData();
+            if (!_self.expressCheckout) {
+                // Express Checkout leaves these out: Affirm collects the shipping address and computes the shipping
+                // amount, tax and total through the callback, so there is nothing to send yet (and the cart may not
+                // have a shipping address, which prepareAddress cannot handle).
+                data.shipping_amount = _self.shippingAmount;
+                data.tax_amount = _self.tax_amount;
+                data.total = _self.total;
+                data.shipping = _self.prepareAddress('shipping');
+            }
+            return data;
+        },
+
+        /**
+         * Checkout data that does not depend on the shipping address or method
+         *
+         * @returns {Object}
+         */
+        getBaseData: function() {
+            var _self = this;
+            return {
                 merchant: _self.expressCheckout ? _self.getExpressMerchantVariant() : _self.merchant,
                 config: _self.config,
                 items: _self.items,
                 order_id: _self.order_id,
-                shipping_amount: _self.shippingAmount,
-                tax_amount: _self.tax_amount,
-                total: _self.total,
                 billing: _self.prepareAddress('billing'),
                 discounts: _self.discounts,
                 metadata: _self.metadata,
@@ -83,14 +100,6 @@ define([
                 locale: _self.locale,
                 country_code: _self.country_code
             };
-            if (_self.expressCheckout) {
-                // Express Checkout: Affirm collects shipping and computes totals via the callback. The shipping
-                // address is not built here: the cart may not have one yet and prepareAddress would throw.
-                delete data.total;
-            } else {
-                data.shipping = _self.prepareAddress('shipping');
-            }
-            return data;
         },
 
         /**
