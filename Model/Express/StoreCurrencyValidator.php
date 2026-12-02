@@ -25,7 +25,7 @@ class StoreCurrencyValidator
     public function validate($currency)
     {
         $allowed = $this->storeManager->getStore()->getAvailableCurrencyCodes(true);
-        if (in_array(strtoupper($currency), $allowed, true)) {
+        if (in_array(strtoupper((string)$currency), $allowed, true)) {
             return null;
         }
         return [

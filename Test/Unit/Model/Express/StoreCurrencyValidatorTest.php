@@ -5,6 +5,7 @@ use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\StoreCurrencyValidator;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class StoreCurrencyValidatorTest extends TestCase
@@ -51,8 +52,22 @@ class StoreCurrencyValidatorTest extends TestCase
         $this->assertSame(Errors::CURRENCY_MISMATCH, $error['error_code']);
     }
 
-    public function testItNeverThrows()
+    #[DataProvider('unusableCurrencies')]
+    public function testUnusableCurrencyIsCurrencyMismatchAndNeverFails($currency)
     {
-        $this->assertIsArray($this->validator(['USD'])->validate(''));
+        $error = $this->validator(['USD'])->validate($currency);
+
+        $this->assertSame(Errors::CURRENCY_MISMATCH, $error['error_code']);
+    }
+
+    public static function unusableCurrencies(): array
+    {
+        return [
+            'null' => [null],
+            'empty string' => [''],
+            'integer' => [123],
+            'float' => [12.5],
+            'boolean' => [false],
+        ];
     }
 }

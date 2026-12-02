@@ -123,6 +123,14 @@ class QuoteResolverTest extends TestCase
         );
     }
 
+    public function testMissingCurrencyIsCurrencyMismatchNotATypeError()
+    {
+        $resolution = $this->resolver([42 => $this->quote(1, 'USD')])->resolve('000000017', null);
+
+        $this->assertFalse($resolution->isResolved());
+        $this->assertSame(Errors::CURRENCY_MISMATCH, $resolution->getError()['error_code']);
+    }
+
     public function testOrderNotFoundIsReportedBeforeAQuoteCurrencyMismatch()
     {
         $this->assertRejected(

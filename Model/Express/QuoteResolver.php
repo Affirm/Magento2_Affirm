@@ -56,7 +56,7 @@ class QuoteResolver
         }
 
         // The currency must also be the one the order was created in (store-level support is StoreCurrencyValidator)
-        if (strtoupper($currency) !== strtoupper((string)$quote->getQuoteCurrencyCode())) {
+        if (strtoupper((string)$currency) !== strtoupper((string)$quote->getQuoteCurrencyCode())) {
             return QuoteResolution::failed(
                 Errors::CURRENCY_MISMATCH,
                 'Currency does not match the order',
