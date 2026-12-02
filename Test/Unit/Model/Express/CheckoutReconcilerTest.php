@@ -3,6 +3,8 @@ namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Gateway\Http\Client\ClientService;
 use Astound\Affirm\Model\Express\CheckoutReconciler;
+use Astound\Affirm\Model\Express\Errors;
+use Astound\Affirm\Model\Express\ShippingCalculation;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\Http\TransferFactoryInterface;
@@ -136,6 +138,24 @@ class CheckoutReconcilerTest extends TestCase
         $this->assertTrue($result);
         // The option the shopper chose in Affirm is the one applied to the quote
         $this->assertSame('tablerate_bestway', $setData['shipping_method'] ?? null);
+    }
+
+    public function testUnusableShippingAddressThrowsWithTheCalculatorsMessage(): void
+    {
+        [$quote] = $this->quote(true, false);
+        $calculator = $this->calculator();
+        $calculator->method('applyAddress')->willReturn(
+            ShippingCalculation::failed(Errors::UNSUPPORTED_SHIPPING_ZONE, 'Shipping to this country is not supported')
+        );
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage(
+            'The shipping address from Affirm cannot be used: Shipping to this country is not supported'
+        );
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
+        ], $calculator)->reconcile($quote, 'tok', 'USA');
     }
 
     public function testExpressCheckoutWithoutAShippingMethodThrows(): void
