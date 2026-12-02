@@ -30,7 +30,10 @@ class ConfigExpressCheckoutTest extends TestCase
         $scopeConfig->method('getValue')->willReturnCallback(
             function ($path, $scope = null, $scopeCode = null) use ($values) {
                 $this->assertSame(ScopeInterface::SCOPE_WEBSITE, $scope);
-                $this->assertSame(self::WEBSITE_ID, $scopeCode);
+                // The layout is read for the website of the current store, so no scope code is passed for it
+                if ($path !== self::LAYOUT_PATH) {
+                    $this->assertSame(self::WEBSITE_ID, $scopeCode);
+                }
                 return $values[$path] ?? null;
             }
         );
