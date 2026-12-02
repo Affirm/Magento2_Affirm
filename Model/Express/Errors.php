@@ -7,6 +7,7 @@ namespace Astound\Affirm\Model\Express;
  */
 final class Errors
 {
+    /** Caller-visible: sent to Affirm as errors[].error_code in a 422 response. */
     const ORDER_NOT_FOUND = 'ORDER_NOT_FOUND';
     const CURRENCY_MISMATCH = 'CURRENCY_MISMATCH';
 
