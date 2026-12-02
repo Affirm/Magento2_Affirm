@@ -50,6 +50,11 @@ define([], function () {
                 }
                 k.async = !0;
                 k.src = g[e];
+                // A blocked or failed load must not leave the page believing the SDK is there: the next click
+                // loads it again
+                k.onerror = function () {
+                    window.__affirmExpressLoaded = false;
+                };
                 p.parentNode.insertBefore(k, p);
                 delete g[e];
                 f(g);
