@@ -37,13 +37,12 @@ class AffirmCheckoutManagerExpressTest extends TestCase
         );
 
         $method = new \ReflectionMethod($manager, 'applyExpressPayload');
-        return $method->invoke(
-            $manager,
-            ['currency' => 'USD', 'metadata' => self::METADATA],
-            $express,
-            $subtotal,
-            new Util(new Random())
-        );
+        return $method->invokeArgs($manager, [
+            'response' => ['currency' => 'USD', 'metadata' => self::METADATA],
+            'express' => $express,
+            'baseSubtotalWithDiscount' => $subtotal,
+            'util' => new Util(new Random()),
+        ]);
     }
 
     public function testExpressAddsFlagAndSubtotalAndKeepsExistingMetadata(): void

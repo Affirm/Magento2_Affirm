@@ -255,10 +255,10 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             'mode' => $this->affirmConfig->getCheckoutFlowType()
         ];
         $response = $this->applyExpressPayload(
-            $response,
-            $express,
-            $this->quote->getBaseSubtotalWithDiscount(),
-            $util
+            response: $response,
+            express: $express,
+            baseSubtotalWithDiscount: $this->quote->getBaseSubtotalWithDiscount(),
+            util: $util
         );
         $financingProgramValue = $this->helper->getFinancingProgramValue();
         if ($financingProgramValue) {
