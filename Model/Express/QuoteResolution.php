@@ -48,11 +48,11 @@ final class QuoteResolution
     }
 
     /**
-     * @return bool
+     * @return bool True when the quote could not be resolved; getError() then says why
      */
-    public function isResolved()
+    public function hasErrors()
     {
-        return $this->error === null;
+        return $this->error !== null;
     }
 
     /**

@@ -14,7 +14,7 @@ class QuoteResolutionTest extends TestCase
 
         $resolution = QuoteResolution::found($quote);
 
-        $this->assertTrue($resolution->isResolved());
+        $this->assertFalse($resolution->hasErrors());
         $this->assertSame($quote, $resolution->getQuote());
         $this->assertNull($resolution->getError());
     }
@@ -27,7 +27,7 @@ class QuoteResolutionTest extends TestCase
             ['currency']
         );
 
-        $this->assertFalse($resolution->isResolved());
+        $this->assertTrue($resolution->hasErrors());
         $this->assertNull($resolution->getQuote());
         $this->assertSame(
             [

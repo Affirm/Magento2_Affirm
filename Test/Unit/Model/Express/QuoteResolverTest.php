@@ -63,7 +63,7 @@ class QuoteResolverTest extends TestCase
     ): void {
         $resolution = $resolver->resolve('000000017', $currency);
 
-        $this->assertFalse($resolution->isResolved());
+        $this->assertTrue($resolution->hasErrors());
         $this->assertNull($resolution->getQuote());
         $expected = ['error_code' => $code, 'message' => $message];
         if ($fields) {
@@ -77,7 +77,7 @@ class QuoteResolverTest extends TestCase
         $quote = $this->quote();
         $resolution = $this->resolver([42 => $quote])->resolve('000000017', 'USD');
 
-        $this->assertTrue($resolution->isResolved());
+        $this->assertFalse($resolution->hasErrors());
         $this->assertNull($resolution->getError());
         $this->assertSame($quote, $resolution->getQuote());
         $this->assertSame(['reserved_order_id' => '000000017', 'is_active' => 1, 'store_id' => 1], $this->filters);
@@ -98,7 +98,7 @@ class QuoteResolverTest extends TestCase
 
         $resolution = $this->resolver([42 => $quote])->resolve('000000017', 'usd');
 
-        $this->assertTrue($resolution->isResolved());
+        $this->assertFalse($resolution->hasErrors());
         $this->assertSame($quote, $resolution->getQuote());
     }
 
@@ -127,7 +127,7 @@ class QuoteResolverTest extends TestCase
     {
         $resolution = $this->resolver([42 => $this->quote(1, 'USD')])->resolve('000000017', null);
 
-        $this->assertFalse($resolution->isResolved());
+        $this->assertTrue($resolution->hasErrors());
         $this->assertSame(Errors::CURRENCY_MISMATCH, $resolution->getError()['error_code']);
     }
 
