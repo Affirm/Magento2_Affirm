@@ -210,6 +210,12 @@ class CheckoutReconciler
             throw new LocalizedException(__('Affirm did not return a shipping method for this checkout.'));
         }
 
+        // Totals first, then the rates, as the shipping-totals callback does: collecting the totals is what sets the
+        // address quantity, weight and free-shipping flag the carriers price on. Rates collected before that are
+        // priced on stale values (a configurable product's parent and child rows both counted), so the order total
+        // would not match the one the callback offered Affirm.
+        $quote->setTotalsCollectedFlag(false);
+        $quote->collectTotals();
         $address->setCollectShippingRates(true);
         $address->collectShippingRates();
         if (!$address->getShippingRateByCode($method)) {
