@@ -84,16 +84,16 @@ define([
         },
 
         /**
-         * Build the express checkout object. shipping and total are intentionally omitted.
+         * Build the express checkout object. shipping and total are intentionally omitted. The items come from
+         * the server: the minicart section only holds the first few lines of the cart.
          *
          * @param {Object} result initCheckout response
          */
         openAffirm: function (result) {
-            var items = customerData.get('cart')().items || [];
             var expressConfig = getExpressConfig();
             var checkout;
 
-            if (!result.express_checkout || !result.order_increment_id) {
+            if (!result.express_checkout || !result.order_increment_id || !result.items) {
                 throw new Error('Express checkout is not available');
             }
             affirmSdk.load({
@@ -105,16 +105,7 @@ define([
             checkout = {
                 merchant: expressConfig.merchant,
                 config: {financial_product_key: null},
-                items: items.map(function (item) {
-                    return {
-                        display_name: item.product_name,
-                        sku: item.product_sku,
-                        unit_price: Math.round(item.product_price_value * 100),
-                        qty: item.qty,
-                        item_image_url: item.product_image && item.product_image.src,
-                        item_url: item.product_url
-                    };
-                }),
+                items: result.items,
                 order_id: result.order_increment_id,
                 discounts: result.discounts,
                 metadata: result.metadata,
