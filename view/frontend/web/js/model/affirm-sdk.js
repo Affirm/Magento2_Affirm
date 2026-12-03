@@ -10,10 +10,12 @@ define([], function () {
          * @param {Object} options public_api_key, script, locale, country_code
          */
         load: function (options) {
-            if (window.affirm && window.affirm.checkout && window.__affirmExpressLoaded) {
+            // The SDK may already be on the page (the as-low-as promos load it); running the snippet again would
+            // overwrite it with queue stubs. Only a load that failed or was blocked is done again.
+            if (window.affirm && window.affirm.checkout && !window.__affirmExpressLoadFailed) {
                 return;
             }
-            window.__affirmExpressLoaded = true;
+            window.__affirmExpressLoadFailed = false;
             window._affirm_config = {
                 public_api_key: options.public_api_key,
                 script: options.script,
@@ -50,10 +52,9 @@ define([], function () {
                 }
                 k.async = !0;
                 k.src = g[e];
-                // A blocked or failed load must not leave the page believing the SDK is there: the next click
-                // loads it again
+                // A blocked or failed load leaves only the queue stubs behind: the next click loads it again
                 k.onerror = function () {
-                    window.__affirmExpressLoaded = false;
+                    window.__affirmExpressLoadFailed = true;
                 };
                 p.parentNode.insertBefore(k, p);
                 delete g[e];
