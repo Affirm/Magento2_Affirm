@@ -27,8 +27,11 @@ class AffirmCheckoutManagerDiscountTest extends TestCase
     {
         $address = $this->getMockBuilder(Address::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getStreet'])
+            ->onlyMethods(['getName', 'getRegionCode', 'getStreet'])
             ->getMock();
+        // These read from services the disabled constructor never sets up
+        $address->method('getName')->willReturn(' ');
+        $address->method('getRegionCode')->willReturn(null);
         $address->method('getStreet')->willReturn(['']);
         $address->setData($data);
         return $address;
