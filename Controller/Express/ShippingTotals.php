@@ -115,6 +115,16 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
                 return $this->errorsResponse(result: $result, errors: [$quoteResolution->getError()]);
             }
             $quote = $quoteResolution->getQuote();
+            $shipping = $shippingTotalsRequest->getShipping();
+            // Street and name are left out: only what decides shippability is logged
+            $this->logger->debug('Affirm express shipping-totals request', [
+                'order_id' => $shippingTotalsRequest->getOrderId(),
+                'currency' => $shippingTotalsRequest->getCurrency(),
+                'city' => $shipping['city'] ?? null,
+                'state' => $shipping['state'] ?? null,
+                'zipcode' => $shipping['zipcode'] ?? null,
+                'country' => $shipping['country'] ?? null,
+            ]);
             $shippingCalculation = $this->calculator->calculate(
                 quote: $quote,
                 shipping: $shippingTotalsRequest->getShipping(),
@@ -133,6 +143,10 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
                 ),
                 shippingOptions: $shippingCalculation->getOptions()
             );
+            $this->logger->debug('Affirm express shipping-totals response', [
+                'order_id' => $shippingTotalsRequest->getOrderId(),
+                'shipping_options' => $response->getShippingOptions(),
+            ]);
             return $result->setHttpResponseCode(200)->setData($response->toArray());
         } catch (\Throwable $e) {
             $this->logger->error('Affirm express shipping-totals failed: ' . $e->getMessage());
