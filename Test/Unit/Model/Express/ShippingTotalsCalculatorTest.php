@@ -232,6 +232,15 @@ class ShippingTotalsCalculatorTest extends TestCase
         );
     }
 
+    public function testSubtotalIsTheAmountAfterDiscounts()
+    {
+        // Real magic getters and setters: only the constructor is skipped
+        $quote = $this->getMockBuilder(Quote::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $quote->setData(['subtotal' => 806.99, 'subtotal_with_discount' => 645.59]);
+
+        $this->assertSame(64559, $this->calculator()->getSubtotal($quote, 'USD'));
+    }
+
     #[DataProvider('shippingAmounts')]
     public function testShippingAmountIsTheAmountAfterShippingDiscounts(
         float $shippingAmount,
