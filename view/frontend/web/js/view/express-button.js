@@ -50,8 +50,8 @@ define([
          * @return {Boolean}
          */
         isVisible: function () {
-            var cart = customerData.get('cart')(),
-                expressConfig = getExpressConfig();
+            var cart = customerData.get('cart')();
+            var expressConfig = getExpressConfig();
 
             return !!expressConfig && !!cart.summary_count && !!cart.possible_onepage_checkout;
         },
@@ -60,8 +60,8 @@ define([
          * Init checkout on the server with express=true, then open Affirm.
          */
         startExpressCheckout: function () {
-            var self = this,
-                expressConfig = getExpressConfig();
+            var self = this;
+            var expressConfig = getExpressConfig();
 
             $('body').trigger('processStart');
             storage.post(
@@ -89,9 +89,9 @@ define([
          * @param {Object} result initCheckout response
          */
         openAffirm: function (result) {
-            var items = customerData.get('cart')().items || [],
-                expressConfig = getExpressConfig(),
-                checkout;
+            var items = customerData.get('cart')().items || [];
+            var expressConfig = getExpressConfig();
+            var checkout;
 
             if (!result.express_checkout || !result.order_increment_id) {
                 throw new Error('Express checkout is not available');
