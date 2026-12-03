@@ -9,6 +9,7 @@ use Magento\Framework\DataObject;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartSearchResultsInterface;
 use Magento\Store\Model\Store;
+use Magento\Store\Model\Website;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -17,6 +18,12 @@ class QuoteResolverTest extends TestCase
     /** @var array filters the resolver put on the search criteria, as [field => value] */
     private $filters = [];
 
+    /** @var array condition types of those filters, as [field => type] */
+    private $conditions = [];
+
+    /** @var int[] page size the resolver asked for */
+    private $pageSizes = [];
+
     private function quote(int $storeId = 1, string $currency = 'USD'): DataObject
     {
         return new DataObject(['store_id' => $storeId, 'quote_currency_code' => $currency]);
@@ -24,18 +31,26 @@ class QuoteResolverTest extends TestCase
 
     /**
      * @param DataObject[] $items Quotes the repository returns, keyed by quote id like the real one
-     * @param int $storeId Store the callback URL was served from
+     * @param int[] $websiteStoreIds Store views of the website the callback URL was served from
      */
-    private function resolver(array $items, int $storeId = 1): QuoteResolver
+    private function resolver(array $items, array $websiteStoreIds = [1]): QuoteResolver
     {
         $this->filters = [];
+        $this->conditions = [];
+        $this->pageSizes = [];
 
         $builder = $this->createMock(SearchCriteriaBuilder::class);
-        $builder->method('addFilter')->willReturnCallback(function ($field, $value) use ($builder) {
-            $this->filters[$field] = $value;
+        $builder->method('addFilter')->willReturnCallback(
+            function ($field, $value, $type = null) use ($builder) {
+                $this->filters[$field] = $value;
+                $this->conditions[$field] = $type;
+                return $builder;
+            }
+        );
+        $builder->method('setPageSize')->willReturnCallback(function ($size) use ($builder) {
+            $this->pageSizes[] = $size;
             return $builder;
         });
-        $builder->method('setPageSize')->willReturnSelf();
         $builder->method('create')->willReturn($this->createMock(SearchCriteria::class));
 
         $results = $this->createMock(CartSearchResultsInterface::class);
@@ -43,11 +58,17 @@ class QuoteResolverTest extends TestCase
         $cartRepository = $this->createMock(CartRepositoryInterface::class);
         $cartRepository->expects($this->once())->method('getList')->willReturn($results);
 
+        // Website::getStoreIds() is keyed by store id
+        $website = $this->getMockBuilder(Website::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getStoreIds'])
+            ->getMock();
+        $website->method('getStoreIds')->willReturn(array_combine($websiteStoreIds, $websiteStoreIds));
         $store = $this->getMockBuilder(Store::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getId'])
+            ->onlyMethods(['getWebsite'])
             ->getMock();
-        $store->method('getId')->willReturn($storeId);
+        $store->method('getWebsite')->willReturn($website);
         $storeManager = $this->createMock(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
@@ -80,16 +101,36 @@ class QuoteResolverTest extends TestCase
         $this->assertFalse($resolution->hasErrors());
         $this->assertNull($resolution->getError());
         $this->assertSame($quote, $resolution->getQuote());
-        $this->assertSame(['reserved_order_id' => '000000017', 'is_active' => 1, 'store_id' => 1], $this->filters);
+        $this->assertSame(['reserved_order_id' => '000000017', 'is_active' => 1, 'store_id' => [1]], $this->filters);
     }
 
-    public function testOnlyTheStoreTheCallbackWasServedFromIsSearched()
+    public function testEveryStoreViewOfTheWebsiteIsSearched()
     {
-        // Reserved order ids repeat across stores, so the store has to be in the query itself: with a page size of 1
-        // another store's quote could otherwise come back first and hide this store's quote.
-        $this->resolver([42 => $this->quote(3)], 3)->resolve('000000017', 'USD');
+        // The callback resolves to the website's default view, but the cart was started on another view
+        $quote = $this->quote(2);
 
-        $this->assertSame(3, $this->filters['store_id']);
+        $resolution = $this->resolver([42 => $quote], [1, 2, 3])->resolve('000000017', 'USD');
+
+        $this->assertSame([1, 2, 3], $this->filters['store_id']);
+        $this->assertSame('in', $this->conditions['store_id']);
+        $this->assertSame($quote, $resolution->getQuote());
+    }
+
+    public function testAsksForTwoRowsToDetectAnOrderIdThatIsNotUnique()
+    {
+        $this->resolver([42 => $this->quote()])->resolve('000000017', 'USD');
+
+        $this->assertSame([2], $this->pageSizes);
+    }
+
+    public function testOrderIdMatchingTwoActiveQuotesIsRejectedInsteadOfGuessing()
+    {
+        $this->assertRejected(
+            $this->resolver([42 => $this->quote(1), 43 => $this->quote(2)], [1, 2]),
+            'USD',
+            Errors::ORDER_NOT_FOUND,
+            'order_id matches more than one active order'
+        );
     }
 
     public function testCurrencyIsMatchedCaseInsensitively()

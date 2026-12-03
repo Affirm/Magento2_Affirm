@@ -37,17 +37,22 @@ class QuoteResolver
      */
     public function resolve($orderId, $currency)
     {
-        // Reserved order ids come from per-store sequences, so two stores can have an active quote with the same id.
-        // The quote must belong to the store the callback URL was served from, and that has to be part of the query:
-        // with a page size of 1, another store's quote could be returned first and hide this store's quote.
+        // The callback URL is website-scoped, so the request resolves to the website's default store view, while the
+        // quote carries the view the shopper was on. Match any view of the website, as Magento does when it loads
+        // a quote (Quote::getSharedStoreIds()).
+        // Reserved order ids come from per-store sequences and do not repeat by default, but custom prefixes can make
+        // them repeat. Fetch two rows so that an id that is not unique is rejected instead of guessing a quote.
         $criteria = $this->searchCriteriaBuilder
             ->addFilter('reserved_order_id', $orderId)
             ->addFilter('is_active', 1)
-            ->addFilter('store_id', (int)$this->storeManager->getStore()->getId())
-            ->setPageSize(1)
+            ->addFilter('store_id', $this->getWebsiteStoreIds(), 'in')
+            ->setPageSize(2)
             ->create();
         $quotes = $this->cartRepository->getList($criteria)->getItems();
-        // getItems() is keyed by quote id, not 0-indexed, so take the first (only, page size is 1) item with reset().
+        if (count($quotes) > 1) {
+            return QuoteResolution::failed(Errors::ORDER_NOT_FOUND, 'order_id matches more than one active order');
+        }
+        // getItems() is keyed by quote id, not 0-indexed, so take the first (only) item with reset().
         // An empty result becomes null (reset([]) would give false) and is rejected as ORDER_NOT_FOUND below.
         $quote = $quotes ? reset($quotes) : null;
 
@@ -64,5 +69,13 @@ class QuoteResolver
             );
         }
         return QuoteResolution::found($quote);
+    }
+
+    /**
+     * @return int[] Ids of the store views of the current website
+     */
+    private function getWebsiteStoreIds()
+    {
+        return array_map('intval', array_values($this->storeManager->getStore()->getWebsite()->getStoreIds()));
     }
 }
