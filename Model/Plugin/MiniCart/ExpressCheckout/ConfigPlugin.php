@@ -2,6 +2,7 @@
 
 namespace Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout;
 
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Model\StoreManagerInterface;
@@ -22,11 +23,16 @@ class ConfigPlugin
     /** @var StoreManagerInterface */
     private $storeManager;
 
+    /** @var Logger */
+    private $logger;
+
     public function __construct(
         Config $affirmConfig,
         ConfigProvider $configProvider,
-        StoreManagerInterface $storeManager
+        StoreManagerInterface $storeManager,
+        Logger $logger
     ) {
+        $this->logger = $logger;
         $this->affirmConfig = $affirmConfig;
         $this->configProvider = $configProvider;
         $this->storeManager = $storeManager;
@@ -42,20 +48,26 @@ class ConfigPlugin
         if (!$this->affirmConfig->isExpressCheckoutMinicartActive()) {
             return $result;
         }
-        $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
-        $result['affirmExpress'] = [
-            'storeCode' => $this->storeManager->getStore()->getCode(),
-            'publicApiKey' => $gateway['apiKeyPublic'],
-            'script' => $gateway['script'],
-            'locale' => $gateway['locale'],
-            'countryCode' => $gateway['countryCode'],
-            // Standard merchant block plus the Express-only fields (mirrors model/affirm.js getExpressMerchantVariant)
-            'merchant' => array_merge($gateway['merchant'], [
-                'checkout_variant' => 'express',
-                'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
-            ]),
-            'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout()
-        ];
+        // This runs on every storefront page. If the Express config cannot be built, the minicart must still
+        // render, so skip the button instead of failing the page.
+        try {
+            $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+            $result['affirmExpress'] = [
+                'storeCode' => $this->storeManager->getStore()->getCode(),
+                'publicApiKey' => $gateway['apiKeyPublic'],
+                'script' => $gateway['script'],
+                'locale' => $gateway['locale'],
+                'countryCode' => $gateway['countryCode'],
+                // Standard merchant block plus the Express-only fields (mirrors model/affirm.js getExpressMerchantVariant)
+                'merchant' => array_merge($gateway['merchant'], [
+                    'checkout_variant' => 'express',
+                    'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
+                ]),
+                'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout()
+            ];
+        } catch (\Throwable $e) {
+            $this->logger->error('Affirm express minicart config could not be built', ['exception' => $e->getMessage()]);
+        }
         return $result;
     }
 }

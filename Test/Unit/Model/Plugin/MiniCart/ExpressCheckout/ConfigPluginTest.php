@@ -1,6 +1,7 @@
 <?php
 namespace Astound\Affirm\Test\Unit\Model\Plugin\MiniCart\ExpressCheckout;
 
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin;
 use Astound\Affirm\Model\Ui\ConfigProvider;
@@ -11,26 +12,41 @@ use PHPUnit\Framework\TestCase;
 
 class ConfigPluginTest extends TestCase
 {
-    private function applyPlugin(bool $active, array $result): array
-    {
+    private function applyPlugin(
+        bool $active,
+        array $result,
+        ?\Throwable $providerFailure = null,
+        ?Logger $logger = null
+    ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
         $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
         $provider = $this->createMock(ConfigProvider::class);
-        $provider->method('getConfig')->willReturn(['payment' => [ConfigProvider::CODE => [
+        if ($providerFailure) {
+            $provider->method('getConfig')->willThrowException($providerFailure);
+        }
+        $providerConfig = ['payment' => [ConfigProvider::CODE => [
             'apiKeyPublic' => 'pk',
             'script' => 'https://cdn1.affirm.com/js/v2/affirm.js',
             'locale' => 'en_US',
             'countryCode' => 'USA',
             'merchant' => ['user_cancel_url' => '/cancel'],
             'expressShippingUrl' => 'https://shop.example.com/affirm/express/shippingtotals'
-        ]]]);
+        ]]];
+        if (!$providerFailure) {
+            $provider->method('getConfig')->willReturn($providerConfig);
+        }
         $store = $this->createMock(StoreInterface::class);
         $store->method('getCode')->willReturn('default');
         $storeManager = $this->createMock(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
-        $plugin = new ConfigPlugin($affirmConfig, $provider, $storeManager);
+        $plugin = new ConfigPlugin(
+            $affirmConfig,
+            $provider,
+            $storeManager,
+            $logger ?: $this->createMock(Logger::class)
+        );
         return $plugin->afterGetConfig($this->createMock(Sidebar::class), $result);
     }
 
@@ -52,5 +68,23 @@ class ConfigPluginTest extends TestCase
     public function testLeavesConfigUnchangedWhenInactive()
     {
         $this->assertSame(['checkoutUrl' => '/checkout'], $this->applyPlugin(false, ['checkoutUrl' => '/checkout']));
+    }
+
+    public function testLeavesConfigUnchangedAndLogsWhenTheExpressConfigCannotBeBuilt()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('error')->with(
+            $this->stringContains('minicart config'),
+            ['exception' => 'Affirm is unavailable']
+        );
+
+        $result = $this->applyPlugin(
+            true,
+            ['checkoutUrl' => '/checkout'],
+            new \RuntimeException('Affirm is unavailable'),
+            $logger
+        );
+
+        $this->assertSame(['checkoutUrl' => '/checkout'], $result);
     }
 }
