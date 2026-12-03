@@ -14,7 +14,15 @@ define([
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
-    var expressConfig = (window.checkout || {}).affirmExpress;
+    /**
+     * Read on each use rather than when the module loads, so the order the minicart config is set in cannot
+     * leave it undefined.
+     *
+     * @return {Object|undefined}
+     */
+    function getExpressConfig() {
+        return (window.checkout || {}).affirmExpress;
+    }
 
     return Component.extend({
         defaults: {
@@ -31,6 +39,8 @@ define([
          * @return {String}
          */
         getLayout: function () {
+            var expressConfig = getExpressConfig();
+
             return expressConfig ? expressConfig.layout : '';
         },
 
@@ -40,7 +50,8 @@ define([
          * @return {Boolean}
          */
         isVisible: function () {
-            var cart = customerData.get('cart')();
+            var cart = customerData.get('cart')(),
+                expressConfig = getExpressConfig();
 
             return !!expressConfig && !!cart.summary_count && !!cart.possible_onepage_checkout;
         },
@@ -49,7 +60,8 @@ define([
          * Init checkout on the server with express=true, then open Affirm.
          */
         startExpressCheckout: function () {
-            var self = this;
+            var self = this,
+                expressConfig = getExpressConfig();
 
             $('body').trigger('processStart');
             storage.post(
@@ -78,6 +90,7 @@ define([
          */
         openAffirm: function (result) {
             var items = customerData.get('cart')().items || [],
+                expressConfig = getExpressConfig(),
                 checkout;
 
             if (!result.express_checkout || !result.order_increment_id) {
