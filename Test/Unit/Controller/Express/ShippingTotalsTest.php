@@ -150,7 +150,7 @@ class ShippingTotalsTest extends TestCase
                 return 28.64;
             }
 
-            public function getSubtotal()
+            public function getSubtotalWithDiscount()
             {
                 return 22.0;
             }
