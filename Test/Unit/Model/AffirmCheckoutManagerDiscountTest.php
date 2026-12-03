@@ -11,9 +11,11 @@ use Magento\Directory\Model\Region;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\Module\ResourceInterface;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
+use Magento\Quote\Model\Quote\Payment;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -42,11 +44,16 @@ class AffirmCheckoutManagerDiscountTest extends TestCase
     {
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['collectTotals', 'reserveOrderId', 'getShippingAddress', 'getBillingAddress', 'getAllVisibleItems'])
+            ->onlyMethods(['collectTotals', 'reserveOrderId', 'getShippingAddress', 'getBillingAddress', 'getPayment', 'getAllVisibleItems'])
             ->getMock();
         $quote->method('getShippingAddress')->willReturn($this->address(['discount_description' => $discountDescription]));
         $quote->method('getBillingAddress')->willReturn($this->address());
         $quote->method('getAllVisibleItems')->willReturn([]);
+        $method = $this->createMock(MethodInterface::class);
+        $method->method('canUseForCountry')->willReturn(true);
+        $payment = $this->createMock(Payment::class);
+        $payment->method('getMethodInstance')->willReturn($method);
+        $quote->method('getPayment')->willReturn($payment);
         $quote->setData([
             'base_subtotal' => $baseSubtotal,
             'base_subtotal_with_discount' => $baseSubtotalWithDiscount,
@@ -70,7 +77,6 @@ class AffirmCheckoutManagerDiscountTest extends TestCase
             $this->createMock(ImageHelper::class)
         );
 
-        // Express skips the billing country check, which these tests are not about
         return json_decode($manager->initCheckout(true), true);
     }
 
