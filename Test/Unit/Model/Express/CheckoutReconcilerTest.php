@@ -43,7 +43,8 @@ class CheckoutReconcilerTest extends TestCase
         return new CheckoutReconciler(
             $factory,
             $client,
-            $calculator ?: $this->calculator()
+            $calculator ?: $this->calculator(),
+            $this->createMock(\Astound\Affirm\Logger\Logger::class)
         );
     }
 
