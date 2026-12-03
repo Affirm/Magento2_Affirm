@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Model\Ui;
 
 use Astound\Affirm\Model\Config as ConfigAffirm;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
@@ -11,10 +12,18 @@ use PHPUnit\Framework\TestCase;
 
 class ConfigProviderTest extends TestCase
 {
-    private function build(bool $expressActive, string $url = ''): array
-    {
+    private function build(
+        bool $expressActive,
+        string $url = '',
+        ?\Throwable $activeCheckFailure = null,
+        ?Logger $logger = null
+    ): array {
         $affirmConfig = $this->createMock(ConfigAffirm::class);
-        $affirmConfig->method('isExpressCheckoutActive')->willReturn($expressActive);
+        if ($activeCheckFailure) {
+            $affirmConfig->method('isExpressCheckoutActive')->willThrowException($activeCheckFailure);
+        } else {
+            $affirmConfig->method('isExpressCheckoutActive')->willReturn($expressActive);
+        }
         $affirmConfig->method('getExpressShippingUrl')->willReturn($url);
         $urlBuilder = $this->createMock(UrlInterface::class);
         $urlBuilder->method('getUrl')->willReturnArgument(0);
@@ -24,7 +33,8 @@ class ConfigProviderTest extends TestCase
             $urlBuilder,
             $this->createMock(CheckoutSession::class),
             $this->createMock(ProductMetadataInterface::class),
-            $affirmConfig
+            $affirmConfig,
+            $logger ?: $this->createMock(Logger::class)
         );
         return $provider->getConfig()['payment'][ConfigProvider::CODE];
     }
@@ -50,5 +60,25 @@ class ConfigProviderTest extends TestCase
         $this->assertSame(self::STANDARD_KEYS, array_keys($config['merchant']));
         $this->assertNull($config['expressShippingUrl']);
         $this->assertFalse($config['expressCheckout']);
+    }
+
+    public function testExpressIsOffAndLoggedWhenTheActiveCheckThrows()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('error')->with(
+            $this->stringContains('express checkout state'),
+            ['exception' => 'config unreadable']
+        );
+
+        $config = $this->build(
+            true,
+            'https://shop.example.com/affirm/shipping',
+            new \RuntimeException('config unreadable'),
+            $logger
+        );
+
+        $this->assertFalse($config['expressCheckout']);
+        $this->assertNull($config['expressShippingUrl']);
+        $this->assertSame(self::STANDARD_KEYS, array_keys($config['merchant']));
     }
 }
