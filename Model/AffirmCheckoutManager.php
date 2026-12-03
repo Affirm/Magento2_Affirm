@@ -194,7 +194,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             $discountDescription = ($discountDescription) ? sprintf(__('Discount (%s)'), $discountDescription) :
                 sprintf(__('Discount'));
             $response['discounts'][$discountDescription] = [
-                'discount_amount' => $util->formatToCents($discountAmount)
+                'discount_amount' => $util->formatToCents($discountAmount),
+                'discount_display_name' => $discountDescription
             ];
         }
 
@@ -231,7 +232,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
                 foreach ($giftCards as $giftCard) {
                     $giftCardDiscountDescription = sprintf(__('Gift Card (%s)'), $giftCard[self::ID]);
                     $response['discounts'][$giftCardDiscountDescription] = [
-                        'discount_amount' => $util->formatToCents($giftCard[self::AMOUNT])
+                        'discount_amount' => $util->formatToCents($giftCard[self::AMOUNT]),
+                        'discount_display_name' => $giftCardDiscountDescription
                     ];
                 }
             }
