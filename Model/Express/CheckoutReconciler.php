@@ -3,6 +3,7 @@ namespace Astound\Affirm\Model\Express;
 
 use Astound\Affirm\Gateway\Helper\Request\Action;
 use Astound\Affirm\Gateway\Http\Client\ClientService;
+use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\Http\TransferFactoryInterface;
 
@@ -27,14 +28,19 @@ class CheckoutReconciler
     /** @var ShippingTotalsCalculator */
     private $calculator;
 
+    /** @var Logger */
+    private $logger;
+
     public function __construct(
         TransferFactoryInterface $transferFactory,
         ClientService $client,
-        ShippingTotalsCalculator $calculator
+        ShippingTotalsCalculator $calculator,
+        Logger $logger
     ) {
         $this->transferFactory = $transferFactory;
         $this->client = $client;
         $this->calculator = $calculator;
+        $this->logger = $logger;
     }
 
     /**
@@ -65,7 +71,43 @@ class CheckoutReconciler
 
         $quote->setTotalsCollectedFlag(false);
         $quote->collectTotals();
+        $this->logTotals($quote, $checkout);
         return true;
+    }
+
+    /**
+     * Debug log of the recalculated quote next to what Affirm expects: the pre-authorize check declines the order
+     * when Affirm's total (cents) is not exactly the quote's grand total.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param array $checkout The read-checkout response
+     */
+    private function logTotals($quote, array $checkout)
+    {
+        $address = $quote->getShippingAddress();
+        $this->logger->debug('Affirm express reconcile totals', [
+            'affirm' => [
+                'total' => $checkout['total'] ?? null,
+                'subtotal' => $checkout['metadata']['subtotal'] ?? null,
+                'shipping_amount' => $checkout['shipping_amount'] ?? null,
+                'tax_amount' => $checkout['tax_amount'] ?? null,
+                'shipping_type' => $checkout['metadata']['shipping_type'] ?? null,
+                'discounts' => $checkout['discounts'] ?? null,
+            ],
+            'quote' => [
+                'grand_total' => $quote->getGrandTotal(),
+                'base_grand_total' => $quote->getBaseGrandTotal(),
+                'subtotal' => $quote->getSubtotal(),
+                'subtotal_with_discount' => $quote->getSubtotalWithDiscount(),
+                'currency' => $quote->getQuoteCurrencyCode(),
+                'shipping_method' => $address->getShippingMethod(),
+                'shipping_amount' => $address->getShippingAmount(),
+                'shipping_discount_amount' => $address->getShippingDiscountAmount(),
+                'discount_amount' => $address->getDiscountAmount(),
+                'tax_amount' => $address->getTaxAmount(),
+                'address_grand_total' => $address->getGrandTotal(),
+            ],
+        ]);
     }
 
     /**
