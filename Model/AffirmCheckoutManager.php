@@ -28,6 +28,7 @@ use Symfony\Component\Config\Definition\Exception\Exception;
 use Astound\Affirm\Model\Config as Config;
 use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Math\Random;
+use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Directory\Model\Region;
 
 /**
@@ -123,6 +124,13 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
     public $region;
 
     /**
+     * Catalog image helper, for the Express item images
+     *
+     * @var ImageHelper
+     */
+    private $imageHelper;
+
+    /**
      * Initialize affirm checkout
      *
      * @param Session                                    $checkoutSession
@@ -134,6 +142,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      * @param Config                                     $affirmConfig
      * @param Logger                                     $logger
      * @param Region                                     $region
+     * @param ImageHelper                                $imageHelper
      */
     public function __construct(
         Session $checkoutSession,
@@ -145,6 +154,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         Config $affirmConfig,
         Logger $logger,
         Region $region,
+        ImageHelper $imageHelper,
     ) {
         $this->checkoutSession = $checkoutSession;
         $this->quote = $this->checkoutSession->getQuote();
@@ -156,6 +166,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         $this->affirmConfig = $affirmConfig;
         $this->logger = $logger;
         $this->region = $region;
+        $this->imageHelper = $imageHelper;
     }
 
     /**
@@ -287,7 +298,32 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         }
         $response['express_checkout'] = true;
         $response['metadata']['subtotal'] = $util->formatToCents($baseSubtotalWithDiscount);
+        $response['items'] = $this->getExpressItems($util);
         return $response;
+    }
+
+    /**
+     * The quote's visible items as Affirm's checkout items. Express starts from pages that only hold a cut-down
+     * item list (the minicart shows the first few lines), so the full list comes from the quote.
+     *
+     * @param Util $util
+     * @return array
+     */
+    private function getExpressItems(Util $util)
+    {
+        $items = [];
+        foreach ($this->quote->getAllVisibleItems() as $item) {
+            $product = $item->getProduct();
+            $items[] = [
+                'display_name' => $item->getName(),
+                'sku' => $item->getSku(),
+                'unit_price' => $util->formatToCents($item->getPrice()),
+                'qty' => $item->getQty(),
+                'item_image_url' => $this->imageHelper->init($product, 'mini_cart_product_thumbnail')->getUrl(),
+                'item_url' => $product->getProductUrl()
+            ];
+        }
+        return $items;
     }
 
     private function getShippingAddress(){
