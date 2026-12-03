@@ -107,7 +107,53 @@ class CheckoutReconciler
                 'tax_amount' => $address->getTaxAmount(),
                 'address_grand_total' => $address->getGrandTotal(),
             ],
+            'shipping_inputs' => $this->shippingInputs($quote, $address),
         ]);
+    }
+
+    /**
+     * What the carriers price on: quantities, weight and the rates offered. A debug aid, so a failure to read any of
+     * it is logged as such instead of breaking the checkout.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param \Magento\Quote\Model\Quote\Address $address
+     * @return array
+     */
+    private function shippingInputs($quote, $address)
+    {
+        try {
+            $items = [];
+            foreach ((array)$quote->getAllItems() as $item) {
+                $items[] = [
+                    'sku' => $item->getSku(),
+                    'type' => $item->getProductType(),
+                    'qty' => $item->getQty(),
+                    'parent_item_id' => $item->getParentItemId(),
+                    'free_shipping' => $item->getFreeShipping(),
+                    'virtual' => $item->getIsVirtual(),
+                ];
+            }
+            $rates = [];
+            foreach ((array)$address->getAllShippingRates() as $rate) {
+                $rates[] = [
+                    'code' => $rate->getCode(),
+                    'price' => $rate->getPrice(),
+                    'error' => $rate->getErrorMessage(),
+                ];
+            }
+            return [
+                'quote_items_count' => $quote->getItemsCount(),
+                'quote_items_qty' => $quote->getItemsQty(),
+                'address_item_qty' => $address->getItemQty(),
+                'address_weight' => $address->getWeight(),
+                'address_free_shipping' => $address->getFreeShipping(),
+                'address_free_method_weight' => $address->getFreeMethodWeight(),
+                'quote_items' => $items,
+                'rates' => $rates,
+            ];
+        } catch (\Throwable $e) {
+            return ['unreadable' => $e->getMessage()];
+        }
     }
 
     /**
