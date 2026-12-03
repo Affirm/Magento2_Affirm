@@ -48,7 +48,11 @@ class CheckoutReconcilerTest extends TestCase
         );
     }
 
-    private function quote(bool $rateExists = true, bool $expectCollect = true): array
+    /**
+     * @param int $collects How many times the totals are collected: twice on success (before the rates, then once the
+     *        shipping method is set), once when the chosen rate is gone, never when the call fails earlier
+     */
+    private function quote(bool $rateExists = true, int $collects = 2): array
     {
         $shipping = $this->getMockBuilder(Address::class)
             ->disableOriginalConstructor()
@@ -60,13 +64,13 @@ class CheckoutReconcilerTest extends TestCase
         $quote->method('getIsVirtual')->willReturn(false);
         $quote->method('getShippingAddress')->willReturn($shipping);
         $quote->method('getBillingAddress')->willReturn($billing);
-        $quote->expects($expectCollect ? $this->once() : $this->never())->method('collectTotals');
+        $quote->expects($this->exactly($collects))->method('collectTotals');
         return [$quote, $shipping, $billing];
     }
 
     public function testStandardCheckoutIsLeftUntouched(): void
     {
-        [$quote] = $this->quote(true, false);
+        [$quote] = $this->quote(true, 0);
         $calculator = $this->calculator();
         $calculator->expects($this->never())->method('applyAddress');
 
@@ -143,7 +147,7 @@ class CheckoutReconcilerTest extends TestCase
 
     public function testUnusableShippingAddressThrowsWithTheCalculatorsMessage(): void
     {
-        [$quote] = $this->quote(true, false);
+        [$quote] = $this->quote(true, 0);
         $calculator = $this->calculator();
         $calculator->method('applyAddress')->willReturn(
             ShippingCalculation::failed(Errors::UNSUPPORTED_SHIPPING_ZONE, 'Shipping to this country is not supported')
@@ -161,7 +165,7 @@ class CheckoutReconcilerTest extends TestCase
 
     public function testExpressCheckoutWithoutAShippingMethodThrows(): void
     {
-        [$quote] = $this->quote(true, false);
+        [$quote] = $this->quote(true, 0);
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('Affirm did not return a shipping method');
         $this->reconciler([
@@ -173,21 +177,21 @@ class CheckoutReconcilerTest extends TestCase
 
     public function testReadCheckoutFailureThrows(): void
     {
-        [$quote] = $this->quote(true, false);
+        [$quote] = $this->quote(true, 0);
         $this->expectException(LocalizedException::class);
         $this->reconciler([], null, true)->reconcile($quote, 'tok', 'USA');
     }
 
     public function testEmptyReadCheckoutResponseThrows(): void
     {
-        [$quote] = $this->quote(true, false);
+        [$quote] = $this->quote(true, 0);
         $this->expectException(LocalizedException::class);
         $this->reconciler(['status_code' => 400])->reconcile($quote, 'tok', 'USA');
     }
 
-    public function testUnavailableShippingMethodThrowsWithoutCollectingTotals(): void
+    public function testUnavailableShippingMethodThrowsWithoutRecollectingTotals(): void
     {
-        [$quote] = $this->quote(false, false);
+        [$quote] = $this->quote(false, 1);
         $this->expectException(LocalizedException::class);
         $this->reconciler([
             'checkout_status' => 'confirmed',
@@ -217,7 +221,7 @@ class CheckoutReconcilerTest extends TestCase
 
     public function testUnknownBillingCountryThrowsBeforeTouchingTheBillingAddress(): void
     {
-        [$quote, $shipping, $billing] = $this->quote(true, false);
+        [$quote, $shipping, $billing] = $this->quote(true, 1);
         $billing->expects($this->never())->method('addData');
         $nowhere = ['address' => ['line1' => '1 Main St', 'city' => 'X', 'state' => 'Y', 'zipcode' => '1', 'country' => 'ZZZ']];
 
