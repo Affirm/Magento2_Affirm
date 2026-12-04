@@ -149,7 +149,8 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             ]);
             return $result->setHttpResponseCode(200)->setData($response->toArray());
         } catch (\Throwable $e) {
-            $this->logger->error('Affirm express shipping-totals failed: ' . $e->getMessage());
+            // The exception as context, so the log has its class and trace and not just the message
+            $this->logger->error('Affirm express shipping-totals failed: ' . $e->getMessage(), ['exception' => $e]);
             // 500, not 422: Affirm treats 422 as a final rejection, and an unexpected failure (a database outage, a
             // carrier fatal) may well be gone on a retry.
             return $result->setHttpResponseCode(500)->setData(Errors::INTERNAL_SERVER_ERROR_RESPONSE);
