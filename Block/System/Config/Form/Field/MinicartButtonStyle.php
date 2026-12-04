@@ -51,25 +51,28 @@ class MinicartButtonStyle extends Field
         $disabled = $element->getDisabled() ? ' disabled="disabled"' : '';
 
         $html = '<style>'
-            . '.affirm-style-option{align-items:center;display:flex;gap:16px;margin:0 0 12px}'
-            . '.affirm-style-option label{align-items:center;cursor:pointer;display:flex;gap:16px}'
-            . '.affirm-style-option img{border-radius:3px;display:block;height:64px;width:200px}'
-            . '.affirm-style-option input:checked ~ img{box-shadow:0 0 0 2px #1a1160}'
-            . '</style><div class="affirm-style-options">';
+            . '.affirm-style-table{border-collapse:collapse}'
+            . '.affirm-style-table th{padding:0 16px 8px 0;text-align:left}'
+            . '.affirm-style-table td{border-top:1px solid #e3e3e3;padding:10px 16px 10px 0;vertical-align:middle}'
+            . '.affirm-style-table td.affirm-style-select{text-align:center;width:40px}'
+            . '.affirm-style-table label{cursor:pointer}'
+            . '.affirm-style-table img{border-radius:3px;display:block;height:64px;width:200px}'
+            . '</style><table class="affirm-style-table"><thead><tr><th></th><th>'
+            . $this->escapeHtml((string)__('Style')) . '</th><th>' . $this->escapeHtml((string)__('Preview'))
+            . '</th></tr></thead><tbody>';
 
         foreach ($options as $option) {
             $value = (string)$option['value'];
-            $id = $element->getHtmlId() . '_' . $value;
-            $html .= '<div class="affirm-style-option"><label for="' . $this->escapeHtmlAttr($id) . '">'
-                . '<input type="radio" id="' . $this->escapeHtmlAttr($id) . '"'
+            $id = $this->escapeHtmlAttr($element->getHtmlId() . '_' . $value);
+            $preview = $this->escapeUrl($this->getViewFileUrl(self::PREVIEWS[$value]));
+            $html .= '<tr><td class="affirm-style-select"><input type="radio" id="' . $id . '"'
                 . ' name="' . $this->escapeHtmlAttr($element->getName()) . '"'
                 . ' value="' . $this->escapeHtmlAttr($value) . '"'
-                . ($value === $selected ? ' checked="checked"' : '') . $disabled . '/>'
-                . '<span>' . $this->escapeHtml($option['label']) . '</span>'
-                . '<img src="' . $this->escapeUrl($this->getViewFileUrl(self::PREVIEWS[$value])) . '" alt=""/>'
-                . '</label></div>';
+                . ($value === $selected ? ' checked="checked"' : '') . $disabled . '/></td>'
+                . '<td><label for="' . $id . '">' . $this->escapeHtml((string)$option['label']) . '</label></td>'
+                . '<td><label for="' . $id . '"><img src="' . $preview . '" alt=""/></label></td></tr>';
         }
 
-        return $html . '</div>';
+        return $html . '</tbody></table>';
     }
 }
