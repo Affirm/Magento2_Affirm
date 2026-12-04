@@ -745,14 +745,18 @@ class ShippingTotalsTest extends TestCase
 
     /**
      * An unexpected exception (the database is down) answers 500 INTERNAL_SERVER_ERROR with a generic message, so
-     * Affirm can retry, and the real message is logged.
+     * Affirm can retry, and the real message is logged with the exception itself, for its class and trace.
      */
     public function testUnexpectedFailureReturnsInternalServerErrorAndLogsIt(): void
     {
+        $failure = new \RuntimeException('db is down');
         $this->call(
-            resolverThrows: new \RuntimeException('db is down'),
-            configureLogger: function ($logger) {
-                $logger->expects($this->once())->method('error')->with($this->stringContains('db is down'));
+            resolverThrows: $failure,
+            configureLogger: function ($logger) use ($failure) {
+                $logger->expects($this->once())->method('error')->with(
+                    $this->stringContains('db is down'),
+                    ['exception' => $failure]
+                );
             }
         );
 
