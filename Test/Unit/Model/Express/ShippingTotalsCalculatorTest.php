@@ -287,8 +287,10 @@ class ShippingTotalsCalculatorTest extends TestCase
 
     public function testTheShoppersCouponIsRestoredAfterTheOptionsAreCalculated()
     {
-        // The coupon is valid for none of the methods, so the last collection clears it
-        $quote = $this->couponQuote([], 'SAVE15', new \ArrayObject());
+        // The coupon is valid for the shopper's own method only: the collections for Affirm's address and for each
+        // option clear it, and the one that puts the shopper's address back must find it again
+        $quote = $this->couponQuote(['freeshipping_freeshipping'], 'SAVE15', new \ArrayObject());
+        $this->giveShoppersAddress($quote);
 
         $this->calculator()->calculate($quote, $this->shipping(), 'USD');
 
