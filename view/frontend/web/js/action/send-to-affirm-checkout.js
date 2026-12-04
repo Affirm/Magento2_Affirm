@@ -51,13 +51,13 @@ define([
         country_code: window.checkoutConfig.payment['affirm_gateway'].countryCode,
     };
 
-    return function(response, express) {
+    return function(response) {
         fullScreenLoader.startLoader();
         var result = JSON.parse(response),
             giftWrapItems = result.wrapped_items,
             checkoutObj;
 
-        affirmCheckout.prepareOrderData(result, express);
+        affirmCheckout.prepareOrderData(result);
         if (giftWrapItems !== 'undefined') {
             affirmCheckout.addItems(giftWrapItems);
         }

@@ -41,8 +41,6 @@ define([
 ], function (_, quote, url, customer) {
     'use strict';
     var configData = window.checkoutConfig.payment['affirm_gateway'];
-    // checkout_variant value Affirm expects for Express Checkout
-    var EXPRESS_CHECKOUT_VARIANT = 'express';
     return {
         items: [],
         shipping: null,
@@ -68,40 +66,22 @@ define([
             this.prepareItems();
             this.prepareTotals();
             this.initMetadata();
-            var data = _self.getBaseData();
-            if (_self.expressCheckout) {
-                // Express Checkout sends no shipping address, shipping amount, tax or total: Affirm collects the
-                // address and computes the amounts through the callback, and the cart may not have a shipping
-                // address (prepareAddress cannot handle that).
-                data.merchant = _self.getExpressMerchantVariant();
-            } else {
-                data.merchant = _self.merchant;
-                data.shipping_amount = _self.shippingAmount;
-                data.tax_amount = _self.tax_amount;
-                data.total = _self.total;
-                data.shipping = _self.prepareAddress('shipping');
-            }
-            return data;
-        },
-
-        /**
-         * Checkout data that does not depend on the shipping address or method
-         *
-         * @returns {Object}
-         */
-        getBaseData: function() {
-            var _self = this;
             return {
+                merchant: _self.merchant,
                 config: _self.config,
                 items: _self.items,
                 order_id: _self.order_id,
+                shipping_amount: _self.shippingAmount,
+                tax_amount: _self.tax_amount,
+                total: _self.total,
+                shipping: _self.prepareAddress('shipping'),
                 billing: _self.prepareAddress('billing'),
                 discounts: _self.discounts,
                 metadata: _self.metadata,
                 currency: _self.currency,
                 locale: _self.locale,
                 country_code: _self.country_code
-            };
+            }
         },
 
         /**
@@ -222,40 +202,13 @@ define([
         },
 
         /**
-         * Standard merchant block plus the Express-only fields
-         *
-         * @returns {Object}
-         */
-        getExpressMerchantVariant: function() {
-            return _.extend({}, this.merchant, {
-                checkout_variant: EXPRESS_CHECKOUT_VARIANT,
-                shipping_and_totals_callback_url: configData.expressShippingUrl
-            });
-        },
-
-        /**
          * Specify order Data
          *
-         * Called from action/send-to-affirm-checkout.js with the parsed JSON
-         * returned by AffirmCheckoutManager::initCheckout(), right before the
-         * Affirm checkout object is built and opened.
-         *
          * @param data
-         * @param {boolean} express True only when started from the Express Checkout button
          */
-        prepareOrderData: function(data, express) {
+        prepareOrderData: function(data) {
             if (data.order_increment_id !== 'undefined') {
                 this.order_id = data.order_increment_id;
-            }
-            // Per-call: express only when the Express button asked for it and the
-            // server confirmed it is active. Standard checkout is never affected.
-            this.expressCheckout = !!(express && configData.expressCheckout && data.express_checkout);
-            if (express && !this.expressCheckout) {
-                // Falls back to the standard checkout; make a dropped flag (e.g. request body stripped
-                // by a proxy) or an inactive Express config visible instead of failing silently
-                window.console.warn(
-                    'Affirm Express Checkout was requested but not confirmed by the server; using standard checkout.'
-                );
             }
             if (data.discounts) {
                 this.setDiscounts(data.discounts);

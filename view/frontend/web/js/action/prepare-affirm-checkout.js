@@ -44,13 +44,12 @@ define(
     function (quote, urlBuilder, storage, errorProcessor, customer, getTotalsAction, fullScreenLoader) {
         'use strict';
 
-        return function (messageContainer, express) {
+        return function (messageContainer) {
             var serviceUrl
                 serviceUrl = urlBuilder.createUrl('/affirm/order/init', {});
 
             return storage.post(
-                serviceUrl,
-                express ? JSON.stringify({express: true}) : undefined
+                serviceUrl
             ).fail(
                 function (response) {
                     errorProcessor.process(response, messageContainer);
