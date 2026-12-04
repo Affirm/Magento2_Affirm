@@ -6,7 +6,6 @@ use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\QuoteResolver;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
-use Astound\Affirm\Model\Express\StoreCurrencyValidator;
 use Astound\Affirm\Model\Express\AffirmSignatureValidator;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\Http;
@@ -37,9 +36,6 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
     /** @var AffirmSignatureValidator */
     private $signatureValidator;
 
-    /** @var StoreCurrencyValidator */
-    private $storeCurrencyValidator;
-
     /** @var QuoteResolver */
     private $quoteResolver;
 
@@ -54,7 +50,6 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
         JsonFactory $jsonFactory,
         Config $config,
         AffirmSignatureValidator $signatureValidator,
-        StoreCurrencyValidator $storeCurrencyValidator,
         QuoteResolver $quoteResolver,
         ShippingTotalsCalculator $calculator,
         Logger $logger
@@ -63,7 +58,6 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
         $this->jsonFactory = $jsonFactory;
         $this->config = $config;
         $this->signatureValidator = $signatureValidator;
-        $this->storeCurrencyValidator = $storeCurrencyValidator;
         $this->quoteResolver = $quoteResolver;
         $this->calculator = $calculator;
         $this->logger = $logger;
@@ -101,12 +95,6 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             if (!$shippingTotalsRequest->isValid()) {
                 return $this->errorsResponse(result: $result, errors: $shippingTotalsRequest->getErrors());
             }
-            // A currency the store does not accept can never match an order, so reject it before the quote lookup
-            $currencyError = $this->storeCurrencyValidator->validate($shippingTotalsRequest->getCurrency());
-            if ($currencyError !== null) {
-                return $this->errorsResponse(result: $result, errors: [$currencyError]);
-            }
-
             $quoteResolution = $this->quoteResolver->resolve(
                 orderId: $shippingTotalsRequest->getOrderId(),
                 currency: $shippingTotalsRequest->getCurrency()
