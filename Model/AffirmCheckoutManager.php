@@ -28,6 +28,7 @@ use Symfony\Component\Config\Definition\Exception\Exception;
 use Astound\Affirm\Model\Config as Config;
 use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Math\Random;
+use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Directory\Model\Region;
 
 /**
@@ -123,6 +124,13 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
     public $region;
 
     /**
+     * Catalog image helper, for the Express item images
+     *
+     * @var ImageHelper
+     */
+    private $imageHelper;
+
+    /**
      * Initialize affirm checkout
      *
      * @param Session                                    $checkoutSession
@@ -134,6 +142,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      * @param Config                                     $affirmConfig
      * @param Logger                                     $logger
      * @param Region                                     $region
+     * @param ImageHelper                                $imageHelper
      */
     public function __construct(
         Session $checkoutSession,
@@ -145,6 +154,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         Config $affirmConfig,
         Logger $logger,
         Region $region,
+        ImageHelper $imageHelper,
     ) {
         $this->checkoutSession = $checkoutSession;
         $this->quote = $this->checkoutSession->getQuote();
@@ -156,16 +166,18 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         $this->affirmConfig = $affirmConfig;
         $this->logger = $logger;
         $this->region = $region;
+        $this->imageHelper = $imageHelper;
     }
 
     /**
      * Init checkout and get retrieve increment id
      * form affirm checkout
      *
+     * @param bool $express True only when started from the Express Checkout button
      * @return string
      * @throws \Magento\Framework\Exception\LocalizedException
      */
-    public function initCheckout()
+    public function initCheckout($express = false)
     {
         // collection totals before submit
         $this->quote->collectTotals();
@@ -182,7 +194,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             $discountDescription = ($discountDescription) ? sprintf(__('Discount (%s)'), $discountDescription) :
                 sprintf(__('Discount'));
             $response['discounts'][$discountDescription] = [
-                'discount_amount' => $util->formatToCents($discountAmount)
+                'discount_amount' => $util->formatToCents($discountAmount),
+                'discount_display_name' => $discountDescription
             ];
         }
 
@@ -219,7 +232,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
                 foreach ($giftCards as $giftCard) {
                     $giftCardDiscountDescription = sprintf(__('Gift Card (%s)'), $giftCard[self::ID]);
                     $response['discounts'][$giftCardDiscountDescription] = [
-                        'discount_amount' => $util->formatToCents($giftCard[self::AMOUNT])
+                        'discount_amount' => $util->formatToCents($giftCard[self::AMOUNT]),
+                        'discount_display_name' => $giftCardDiscountDescription
                     ];
                 }
             }
@@ -253,6 +267,12 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             'platform_affirm' => $this->moduleResource->getDbVersion('Astound_Affirm'),
             'mode' => $this->affirmConfig->getCheckoutFlowType()
         ];
+        $response = $this->applyExpressPayload(
+            response: $response,
+            express: $express,
+            baseSubtotalWithDiscount: $this->quote->getBaseSubtotalWithDiscount(),
+            util: $util
+        );
         $financingProgramValue = $this->helper->getFinancingProgramValue();
         if ($financingProgramValue) {
             $response['financing_program'] = $financingProgramValue;
@@ -261,6 +281,51 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         $log['response'] = $response;
         $this->logger->debug('Astound\Affirm\Model\AffirmCheckoutManager::initCheckout', $log);
         return json_encode($response);
+    }
+
+    /**
+     * Add the Express-only fields to the init payload. Only for the Express button with an active Express
+     * config; the standard flow never depends on the config. Expects $response['metadata'] to be set.
+     *
+     * @param array $response
+     * @param bool $express True only when started from the Express Checkout button
+     * @param float $baseSubtotalWithDiscount Item cost after discounts, before tax and shipping
+     * @param Util $util
+     * @return array
+     */
+    protected function applyExpressPayload(array $response, $express, $baseSubtotalWithDiscount, Util $util)
+    {
+        if (!$express || !$this->affirmConfig->isExpressCheckoutActive()) {
+            return $response;
+        }
+        $response['express_checkout'] = true;
+        $response['metadata']['subtotal'] = $util->formatToCents($baseSubtotalWithDiscount);
+        $response['items'] = $this->getExpressItems($util);
+        return $response;
+    }
+
+    /**
+     * The quote's visible items as Affirm's checkout items. Express starts from pages that only hold a cut-down
+     * item list (the minicart shows the first few lines), so the full list comes from the quote.
+     *
+     * @param Util $util
+     * @return array
+     */
+    private function getExpressItems(Util $util)
+    {
+        $items = [];
+        foreach ($this->quote->getAllVisibleItems() as $item) {
+            $product = $item->getProduct();
+            $items[] = [
+                'display_name' => $item->getName(),
+                'sku' => $item->getSku(),
+                'unit_price' => $util->formatToCents($item->getPrice()),
+                'qty' => $item->getQty(),
+                'item_image_url' => $this->imageHelper->init($product, 'mini_cart_product_thumbnail')->getUrl(),
+                'item_url' => $product->getProductUrl()
+            ];
+        }
+        return $items;
     }
 
     private function getShippingAddress(){

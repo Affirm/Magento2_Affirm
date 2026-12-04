@@ -23,6 +23,7 @@ use Magento\Checkout\Model\ConfigProviderInterface;
 use Magento\Payment\Gateway\ConfigInterface;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config as ConfigAffirm;
 
 /**
@@ -77,6 +78,11 @@ class ConfigProvider implements ConfigProviderInterface
     public $checkoutSession;
 
     /**
+     * @var Logger
+     */
+    private $logger;
+
+    /**
      * Inject all needed object for getting data from config
      *
      * @param ConfigInterface          $config
@@ -84,14 +90,17 @@ class ConfigProvider implements ConfigProviderInterface
      * @param CheckoutSession          $checkoutSession
      * @param ProductMetadataInterface $productMetadata
      * @param ConfigAffirm             $configAffirm
+     * @param Logger                   $logger
      */
     public function __construct(
         ConfigInterface $config,
         UrlInterface $urlInterface,
         CheckoutSession $checkoutSession,
         ProductMetadataInterface $productMetadata,
-        ConfigAffirm $configAffirm
+        ConfigAffirm $configAffirm,
+        Logger $logger
     ) {
+        $this->logger = $logger;
         $this->config = $config;
         $this->urlBuilder = $urlInterface;
         $this->checkoutSession = $checkoutSession;
@@ -106,6 +115,8 @@ class ConfigProvider implements ConfigProviderInterface
      */
     public function getConfig()
     {
+        $expressActive = $this->isExpressActive();
+
         return [
             'payment' => [
                 self::CODE => [
@@ -122,6 +133,10 @@ class ConfigProvider implements ConfigProviderInterface
                                 ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                         'user_confirmation_url_action' => 'POST'
                     ],
+                    // Signals that the Express button may be shown; the JS adds the express
+                    // fields to the merchant block using this callback URL
+                    'expressCheckout' => $expressActive,
+                    'expressShippingUrl' => $expressActive ? $this->affirmConfig->getExpressShippingUrl() : null,
                     'config' => [
                         'financial_product_key' => null
                     ],
@@ -140,5 +155,21 @@ class ConfigProvider implements ConfigProviderInterface
                 ]
             ]
         ];
+    }
+
+    /**
+     * Whether Express Checkout is active. Fails closed: if the check cannot be made, Express is treated as off
+     * so the standard checkout config is still built.
+     *
+     * @return bool
+     */
+    private function isExpressActive()
+    {
+        try {
+            return (bool)$this->affirmConfig->isExpressCheckoutActive();
+        } catch (\Throwable $e) {
+            $this->logger->error('Affirm express checkout state could not be read', ['exception' => $e->getMessage()]);
+            return false;
+        }
     }
 }
