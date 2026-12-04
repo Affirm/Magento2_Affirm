@@ -73,6 +73,32 @@ class MinicartButtonStyle extends Field
                 . '<td><label for="' . $id . '"><img src="' . $preview . '" alt=""/></label></td></tr>';
         }
 
-        return $html . '</tbody></table>';
+        return $html . '</tbody></table>' . $this->getSyncScript($element, $options);
+    }
+
+    /**
+     * Fill the layout field with the markup of a style as soon as it is selected
+     *
+     * @param AbstractElement $element
+     * @param array $options
+     * @return string
+     */
+    private function getSyncScript(AbstractElement $element, array $options)
+    {
+        $layouts = [];
+        foreach ($options as $option) {
+            $layouts[(string)$option['value']] = MinicartLayout::getDefaultLayout($option['value']);
+        }
+        $layoutId = preg_replace('/minicart_style$/', 'minicart_layout', $element->getHtmlId());
+
+        return '<script>(function () {'
+            . 'var layouts = ' . json_encode($layouts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';'
+            . 'document.querySelectorAll(\'input[name="' . $this->escapeJs($element->getName()) . '"]\')'
+            . '.forEach(function (radio) {'
+            . 'radio.addEventListener("change", function () {'
+            . 'var layout = document.getElementById(' . json_encode($layoutId) . ');'
+            . 'if (radio.checked && layout && layouts[radio.value] !== undefined) { layout.value = layouts[radio.value]; }'
+            . '});});'
+            . '})();</script>';
     }
 }

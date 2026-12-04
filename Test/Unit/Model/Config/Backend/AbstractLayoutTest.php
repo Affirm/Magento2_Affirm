@@ -154,4 +154,17 @@ class AbstractLayoutTest extends TestCase
 
         $this->assertSame($posted, $model->getValue());
     }
+
+    public function testMinicartLayoutIsComparedWithTheStylePostedWithIt(): void
+    {
+        // Another style is selected and saved together with its default markup, which the admin filled in
+        $model = $this->minicartLayoutWithStyle(
+            MinicartLayout::STYLE_AS_LOW_AS,
+            MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_BUY_NOW)
+        );
+        $model->setData('fieldset_data', ['minicart_style' => MinicartLayout::STYLE_BUY_NOW]);
+        $model->beforeSave();
+
+        $this->assertSame('', $model->getValue());
+    }
 }
