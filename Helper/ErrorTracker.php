@@ -141,9 +141,7 @@ class ErrorTracker
             "error_data"=>$error_data
         ];
 
-        $gateway = $this->affirmConfig->getMode() == 'sandbox'
-            ? \Astound\Affirm\Model\Config::API_URL_SANDBOX
-            : \Astound\Affirm\Model\Config::API_URL_PRODUCTION;
+        $gateway = $this->affirmConfig->getApiUrl();
         $tracker_endpoint = $gateway . self::TRACKER_PATH;
 
         $headers = [

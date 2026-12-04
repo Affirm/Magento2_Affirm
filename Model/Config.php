@@ -70,6 +70,8 @@ class Config implements ConfigInterface
     const KEY_MINIMUM_ORDER_TOTAL = 'minimum_order_total';
     const KEY_MAXIMUM_ORDER_TOTAL = 'maximum_order_total';
     const KEY_SORT_ORDER = 'sort_order';
+    const KEY_API_URL_OVERRIDE = 'api_url_override';
+    const KEY_JS_URL_OVERRIDE = 'js_url_override';
     const API_URL_SANDBOX = 'https://api.global.sandbox.affirm.com';
     const API_URL_PRODUCTION = 'https://api.global.affirm.com';
     const JS_URL_SANDBOX = 'https://cdn1-sandbox.affirm.com/js/v2/affirm.js';
@@ -360,9 +362,28 @@ class Config implements ConfigInterface
      */
     public function getApiUrl()
     {
+        $override = $this->getUrlOverride(self::KEY_API_URL_OVERRIDE);
+        if ($override !== null) {
+            return $override;
+        }
         return ($this->getMode() == 'sandbox') ?
             self::API_URL_SANDBOX :
             self::API_URL_PRODUCTION;
+    }
+
+    /**
+     * Return the configured URL override for the given key, or null when unset.
+     *
+     * Used to point the extension at a non-default Affirm environment (e.g. a test environment).
+     *
+     * @param string $key
+     * @return string|null
+     */
+    private function getUrlOverride($key)
+    {
+        $value = $this->getValue($key, $this->getCurrentStoreId());
+        $value = is_string($value) ? trim($value) : '';
+        return $value === '' ? null : $value;
     }
 
     /**
@@ -372,6 +393,10 @@ class Config implements ConfigInterface
      */
     public function getScript()
     {
+        $override = $this->getUrlOverride(self::KEY_JS_URL_OVERRIDE);
+        if ($override !== null) {
+            return $override;
+        }
         return ($this->getMode() == 'sandbox') ?
             self::JS_URL_SANDBOX :
             self::JS_URL_PRODUCTION;
