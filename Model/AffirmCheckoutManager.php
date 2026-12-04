@@ -24,7 +24,6 @@ use Astound\Affirm\Helper\FinancingProgram;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\ObjectManagerInterface;
-use Symfony\Component\Config\Definition\Exception\Exception;
 use Astound\Affirm\Model\Config as Config;
 use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Math\Random;
@@ -199,24 +198,21 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             ];
         }
 
-        // Express: no billing address exists yet (Affirm collects it), so skip the country check
+        // Express: no billing address exists yet (Affirm collects it), so skip the country check.
+        // A rejected country throws; the REST layer answers with an HTTP error and the checkout JS shows the message.
         if (!$express) {
-            try {
-                $country = $this
-                    ->quote
-                    ->getBillingAddress()
-                    ->getCountry();
-                $result = $this->quote
-                    ->getPayment()
-                    ->getMethodInstance()
-                    ->canUseForCountry($country);
-                if (!$result) {
-                    throw new \Magento\Framework\Exception\LocalizedException(
-                        __('Your billing country isn\'t allowed by Affirm.')
-                    );
-                }
-            } catch (Exception $e) {
-                return $e->getMessage();
+            $country = $this
+                ->quote
+                ->getBillingAddress()
+                ->getCountry();
+            $result = $this->quote
+                ->getPayment()
+                ->getMethodInstance()
+                ->canUseForCountry($country);
+            if (!$result) {
+                throw new \Magento\Framework\Exception\LocalizedException(
+                    __('Your billing country isn\'t allowed by Affirm.')
+                );
             }
         }
         if ($orderIncrementId) {
