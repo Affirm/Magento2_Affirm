@@ -106,7 +106,7 @@ class ConfigPluginTest extends TestCase
     public function testOnlyTheAsLowAsStyleAsksForThePromoMessage()
     {
         $default = $this->applyPlugin(true, []);
-        $asLowAs = $this->applyPlugin(true, [], null, null, MinicartLayout::STYLE_AS_LOW_AS);
+        $asLowAs = $this->applyPlugin(true, [], false, null, null, MinicartLayout::STYLE_AS_LOW_AS);
 
         $this->assertFalse($default['affirmExpress']['promo']);
         $this->assertTrue($asLowAs['affirmExpress']['promo']);
