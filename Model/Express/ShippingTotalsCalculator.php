@@ -103,7 +103,11 @@ class ShippingTotalsCalculator
         if ($stockFailure !== null) {
             return $stockFailure;
         }
-        return $this->calculateOptions($quote, $address, $rates, $currency, $couponCode);
+        // Read now, while Affirm's address is on the quote: calculate() puts the shopper's own address back before it
+        // returns, and a cart rule conditioned on country, region or zip would give a different subtotal for it than
+        // for the options priced above.
+        $subtotal = $this->subtotalAfterDiscounts($quote, $currency);
+        return $this->calculateOptions($quote, $address, $rates, $currency, $couponCode, $subtotal);
     }
 
     /**
@@ -117,15 +121,16 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address\Rate[] $rates
      * @param string $currency
      * @param string|null $couponCode The quote's coupon code before the calculation
+     * @param int $subtotal Subtotal for Affirm's address, in minor units
      * @return ShippingCalculation
      */
-    private function calculateOptions($quote, $address, array $rates, $currency, $couponCode)
+    private function calculateOptions($quote, $address, array $rates, $currency, $couponCode, $subtotal)
     {
         $options = [];
         foreach ($rates as $rate) {
             $options[] = $this->constructShippingOption($quote, $address, $rate, $currency, $couponCode);
         }
-        return ShippingCalculation::calculated($options);
+        return ShippingCalculation::calculated($options, $subtotal);
     }
 
     /**
@@ -187,7 +192,7 @@ class ShippingTotalsCalculator
      * @param string $currency
      * @return int
      */
-    public function getSubtotal($quote, $currency)
+    private function subtotalAfterDiscounts($quote, $currency)
     {
         return $this->currencyHelper->toMinorUnits($quote->getSubtotalWithDiscount(), $currency);
     }

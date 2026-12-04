@@ -306,13 +306,34 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertEmpty($quote->getCouponCode());
     }
 
-    public function testSubtotalIsTheAmountAfterDiscounts()
+    public function testSubtotalIsTheAmountAfterDiscountsForAffirmsAddress()
     {
-        // Real magic getters and setters: only the constructor is skipped
-        $quote = $this->getMockBuilder(Quote::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $quote->setData(['subtotal' => 806.99, 'subtotal_with_discount' => 645.59]);
+        // A cart rule on the zip: the shopper's own address (empty) gets no discount, Affirm's address does
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        // Real magic getters and setters: the collection is the only thing mocked
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
+            $quote->setData('subtotal_with_discount', $address->getPostcode() === '94105' ? 645.59 : 806.99);
+            return $quote;
+        });
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
 
-        $this->assertSame(64559, $this->calculator()->getSubtotal($quote, 'USD'));
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertSame(64559, $calculation->getSubtotal());
     }
 
     #[DataProvider('shippingAmounts')]
