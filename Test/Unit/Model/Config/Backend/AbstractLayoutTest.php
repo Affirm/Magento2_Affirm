@@ -108,4 +108,50 @@ class AbstractLayoutTest extends TestCase
 
         $this->assertSame($custom, $model->getValue());
     }
+
+    private function minicartLayoutWithStyle(string $style, string $value): MinicartLayout
+    {
+        $context = $this->createMock(Context::class);
+        $context->method('getEventDispatcher')->willReturn($this->createMock(ManagerInterface::class));
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->with(MinicartLayout::STYLE_PATH)->willReturn($style);
+
+        $model = new MinicartLayout(
+            $context,
+            $this->createMock(Registry::class),
+            $scopeConfig,
+            $this->createMock(TypeListInterface::class)
+        );
+        $model->setData('value', $value);
+        return $model;
+    }
+
+    public function testMinicartLayoutShowsTheDefaultOfTheStoredStyleWhenNothingIsSaved(): void
+    {
+        $model = $this->minicartLayoutWithStyle(MinicartLayout::STYLE_BUY_NOW, '');
+        $this->afterLoad($model);
+
+        $this->assertSame(MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_BUY_NOW), $model->getValue());
+    }
+
+    public function testMinicartLayoutUnchangedFromTheStoredStylesDefaultIsSavedEmpty(): void
+    {
+        $model = $this->minicartLayoutWithStyle(
+            MinicartLayout::STYLE_AS_LOW_AS,
+            MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS)
+        );
+        $model->beforeSave();
+
+        $this->assertSame('', $model->getValue());
+    }
+
+    public function testMinicartLayoutOfAnotherStyleIsKeptAsCustomMarkup(): void
+    {
+        // The stored style is "as low as", but the posted markup is the buy now one: it is the merchant's own
+        $posted = MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_BUY_NOW);
+        $model = $this->minicartLayoutWithStyle(MinicartLayout::STYLE_AS_LOW_AS, $posted);
+        $model->beforeSave();
+
+        $this->assertSame($posted, $model->getValue());
+    }
 }

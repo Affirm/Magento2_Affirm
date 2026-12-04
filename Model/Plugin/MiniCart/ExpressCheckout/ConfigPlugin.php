@@ -4,6 +4,7 @@ namespace Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Model\StoreManagerInterface;
 
@@ -63,7 +64,9 @@ class ConfigPlugin
                     'checkout_variant' => 'express',
                     'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
                 ]),
-                'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout()
+                'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout(),
+                // The "As low as" style shows Affirm's promo message, which needs the SDK on the page
+                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS
             ];
         } catch (\Throwable $e) {
             $this->logger->error('Affirm express minicart config could not be built', ['exception' => $e->getMessage()]);

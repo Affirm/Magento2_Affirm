@@ -51,3 +51,67 @@
     white-space: nowrap;
     width: 1px;
 }
+
+/*
+ * Mini shopping cart. The Express block renders in the stock "extraInfo" region, which is above "Proceed to
+ * Checkout"; the cart content is laid out as a flex column so the block can be ordered below that button.
+ * Flex items ignore floats, so the item count and the subtotal share a row instead.
+ */
+.minicart-wrapper .block-minicart .block-content {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.minicart-wrapper .block-minicart .block-content > * {
+    box-sizing: border-box;
+    flex: 0 0 100%;
+}
+
+.minicart-wrapper .block-minicart .block-content > .items-total,
+.minicart-wrapper .block-minicart .block-content > .subtotal {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.minicart-wrapper .block-minicart .block-content > .actions:has(> .primary) {
+    order: 1;
+}
+
+.minicart-wrapper .block-minicart .block-content > .affirm-express-minicart {
+    order: 2;
+}
+
+.minicart-wrapper .block-minicart .block-content > .subtitle,
+.minicart-wrapper .block-minicart .block-content > .minicart-items-wrapper,
+.minicart-wrapper .block-minicart .block-content > .actions:not(:has(> .primary)),
+.minicart-wrapper .block-minicart .block-content > .minicart-widgets {
+    order: 3;
+}
+
+/* Mini cart button: a navy block with the Affirm logo, in one of three styles (see the minicart layouts) */
+.affirm-express-checkout-minicart {
+    margin-top: 10px;
+    text-align: center;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button {
+    border-radius: 3px;
+    gap: 6px;
+    height: 40px;
+    line-height: 1;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-intro {
+    font-size: 1.2rem;
+    margin: 0 0 6px;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-text {
+    color: #fff;
+    font-size: 1.4rem;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-promo {
+    font-size: 1.2rem;
+    margin: 6px 0 0;
+}
