@@ -232,6 +232,78 @@ class ShippingTotalsCalculatorTest extends TestCase
         );
     }
 
+    /**
+     * A quote whose coupon works as Magento's does: collecting the totals clears it when the coupon is not valid
+     * for the shipping method on the address.
+     *
+     * @param string[] $validMethods Shipping methods the coupon is valid for
+     * @param string $couponCode
+     * @param array $appliedCoupons Collects the coupon code each collection ran with (null when it ran without)
+     */
+    private function couponQuote(array $validMethods, string $couponCode, \ArrayObject $appliedCoupons): Quote
+    {
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+            new DataObject(['carrier' => 'tablerate', 'method' => 'bestway', 'carrier_title' => 'Best Way']),
+        ]]);
+        // Only the collection and what it reaches is mocked: the coupon code and the other magic accessors are real
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(
+            function () use ($quote, $address, $validMethods, $appliedCoupons) {
+                $appliedCoupons[] = $quote->getCouponCode();
+                if ($quote->getCouponCode() && !in_array($address->getShippingMethod(), $validMethods, true)) {
+                    $quote->setCouponCode('');
+                }
+                return $quote;
+            }
+        );
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
+        $quote->setCouponCode($couponCode);
+        return $quote;
+    }
+
+    public function testEveryOptionIsCollectedWithTheQuotesCouponEvenIfAnEarlierCollectionClearedIt()
+    {
+        // The coupon is only valid for the second method: the collections before and for the first method clear it
+        $appliedCoupons = new \ArrayObject();
+        $quote = $this->couponQuote(['tablerate_bestway'], 'SAVE15', $appliedCoupons);
+
+        $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        // Rates, flatrate, bestway, and the collection that restores the shopper's address
+        $this->assertSame(['SAVE15', 'SAVE15', 'SAVE15', 'SAVE15'], $appliedCoupons->getArrayCopy());
+    }
+
+    public function testTheShoppersCouponIsRestoredAfterTheOptionsAreCalculated()
+    {
+        // The coupon is valid for none of the methods, so the last collection clears it
+        $quote = $this->couponQuote([], 'SAVE15', new \ArrayObject());
+
+        $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertSame('SAVE15', $quote->getCouponCode());
+    }
+
+    public function testAQuoteWithoutACouponStaysWithoutOne()
+    {
+        $quote = $this->couponQuote([], '', new \ArrayObject());
+
+        $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertEmpty($quote->getCouponCode());
+    }
+
     public function testSubtotalIsTheAmountAfterDiscounts()
     {
         // Real magic getters and setters: only the constructor is skipped

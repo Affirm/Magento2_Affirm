@@ -61,12 +61,16 @@ class ShippingTotalsCalculator
         // Affirm's address and every shipping method tried are written onto the shopper's own quote address to get
         // rates and totals, so what the address held is put back afterwards, whatever the outcome: the quote ends as
         // it started and nothing saved from it later can carry Affirm's address.
+        // The coupon is on the quote, not the address. Magento clears it when a collection finds that no address
+        // qualifies for it (a rule limited to a shipping method or a region), and every later collection then runs
+        // without it. So it is put back before each collection, and the shopper's quote ends with its own coupon.
         $address = $quote->getShippingAddress();
         $original = $this->captureAddress($address);
+        $couponCode = $quote->getCouponCode();
         try {
-            return $this->calculateForAddress($quote, $address, $shipping, $currency);
+            return $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
         } finally {
-            $this->restoreAddress($quote, $address, $original);
+            $this->restoreAddress($quote, $address, $original, $couponCode);
         }
     }
 
@@ -75,16 +79,17 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
      * @param array $shipping Affirm shipping object
      * @param string $currency
+     * @param string|null $couponCode The quote's coupon code before the calculation
      * @return ShippingCalculation
      */
-    private function calculateForAddress($quote, $address, array $shipping, $currency)
+    private function calculateForAddress($quote, $address, array $shipping, $currency, $couponCode)
     {
         $addressFailure = $this->applyAddress($quote, $shipping);
         if ($addressFailure !== null) {
             return $addressFailure;
         }
 
-        $rates = $this->fetchRatesForAddress($quote, $address);
+        $rates = $this->fetchRatesForAddress($quote, $address, $couponCode);
         if (!$rates) {
             return ShippingCalculation::failed(
                 Errors::SHIPPING_METHOD_UNAVAILABLE,
@@ -98,7 +103,7 @@ class ShippingTotalsCalculator
         if ($stockFailure !== null) {
             return $stockFailure;
         }
-        return $this->calculateOptions($quote, $address, $rates, $currency);
+        return $this->calculateOptions($quote, $address, $rates, $currency, $couponCode);
     }
 
     /**
@@ -111,13 +116,14 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
      * @param \Magento\Quote\Model\Quote\Address\Rate[] $rates
      * @param string $currency
+     * @param string|null $couponCode The quote's coupon code before the calculation
      * @return ShippingCalculation
      */
-    private function calculateOptions($quote, $address, array $rates, $currency)
+    private function calculateOptions($quote, $address, array $rates, $currency, $couponCode)
     {
         $options = [];
         foreach ($rates as $rate) {
-            $options[] = $this->constructShippingOption($quote, $address, $rate, $currency);
+            $options[] = $this->constructShippingOption($quote, $address, $rate, $currency, $couponCode);
         }
         return ShippingCalculation::calculated($options);
     }
@@ -145,13 +151,27 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote $quote
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
      * @param array $original
+     * @param string|null $couponCode The quote's coupon code before the calculation
      */
-    private function restoreAddress($quote, $address, array $original)
+    private function restoreAddress($quote, $address, array $original, $couponCode)
     {
         foreach ($original as $field => $value) {
             $address->setData($field, $value);
         }
         $address->setCollectShippingRates(true);
+        $this->collectTotals($quote, $couponCode);
+    }
+
+    /**
+     * Collect the totals again with the quote's own coupon applied. Without the coupon being put back first, a
+     * collection that cleared it (see calculate()) would leave it off for this and every later one.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param string|null $couponCode
+     */
+    private function collectTotals($quote, $couponCode)
+    {
+        $quote->setCouponCode($couponCode);
         $quote->setTotalsCollectedFlag(false);
         $quote->collectTotals();
     }
@@ -181,12 +201,12 @@ class ShippingTotalsCalculator
      *
      * @param \Magento\Quote\Model\Quote $quote
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address, already filled in
+     * @param string|null $couponCode The quote's coupon code before the calculation
      * @return \Magento\Quote\Model\Quote\Address\Rate[] Flat list across carriers; empty when nothing is available
      */
-    private function fetchRatesForAddress($quote, $address)
+    private function fetchRatesForAddress($quote, $address, $couponCode)
     {
-        $quote->setTotalsCollectedFlag(false);
-        $quote->collectTotals();
+        $this->collectTotals($quote, $couponCode);
         $address->setCollectShippingRates(true);
         $address->collectShippingRates();
 
@@ -209,14 +229,14 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
      * @param \Magento\Quote\Model\Quote\Address\Rate $rate
      * @param string $currency
+     * @param string|null $couponCode The quote's coupon code before the calculation
      * @return array { shipping_type, shipping_label, shipping_amount, tax_amount, total }, amounts in minor units
      */
-    private function constructShippingOption($quote, $address, $rate, $currency)
+    private function constructShippingOption($quote, $address, $rate, $currency, $couponCode)
     {
         $code = $rate->getCarrier() . '_' . $rate->getMethod();
         $address->setShippingMethod($code);
-        $quote->setTotalsCollectedFlag(false);
-        $quote->collectTotals();
+        $this->collectTotals($quote, $couponCode);
 
         return [
             'shipping_type' => $code,
