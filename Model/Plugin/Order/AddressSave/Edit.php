@@ -160,9 +160,16 @@ class Edit
 
     public function getApiUrl($additionalPath)
     {
-        $gateway = $this->getIsSandboxMode()
-            ? \Astound\Affirm\Model\Config::API_URL_SANDBOX
-            : \Astound\Affirm\Model\Config::API_URL_PRODUCTION;
+        $override = trim((string)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/' . \Astound\Affirm\Model\Config::KEY_API_URL_OVERRIDE,
+            ScopeInterface::SCOPE_STORE,
+            $this->getStoreId()
+        ));
+        $gateway = $override !== ''
+            ? $override
+            : ($this->getIsSandboxMode()
+                ? \Astound\Affirm\Model\Config::API_URL_SANDBOX
+                : \Astound\Affirm\Model\Config::API_URL_PRODUCTION);
 
         return trim($gateway, '/') . sprintf('%s%s', self::API_TRANSACTIONS_PATH, $additionalPath);
     }
