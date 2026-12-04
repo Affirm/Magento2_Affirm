@@ -143,7 +143,8 @@
     margin-right: 6px;
 }
 
-.affirm-express-checkout-minicart .affirm-express-checkout-promo {
+/* Three classes: Luma's ".block p:last-child { margin: 0 }" would otherwise remove the gap under the button */
+.affirm-express-checkout.affirm-express-checkout-minicart .affirm-express-checkout-promo {
     font-size: 1.2rem;
     margin: 6px 0 0;
 }
