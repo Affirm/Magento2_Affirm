@@ -74,15 +74,18 @@ class MinicartLayout extends AbstractLayout
     }
 
     /**
-     * The default shown in the admin, and the one the saved value is compared with, follows the style that is
-     * stored for this scope.
+     * The default shown in the admin, and the one the saved value is compared with, follows the style being saved
+     * with it; with none posted (e.g. the style inherits its value), the style stored for this scope.
      *
      * @return string
      */
     protected function getDefaultLayoutForScope()
     {
-        return self::getDefaultLayout(
-            $this->_config->getValue(self::STYLE_PATH, $this->getScope() ?: 'default', $this->getScopeId())
-        );
+        $style = $this->getFieldsetDataValue('minicart_style');
+        if (!isset(self::STYLE_FILES[$style])) {
+            $style = $this->_config->getValue(self::STYLE_PATH, $this->getScope() ?: 'default', $this->getScopeId());
+        }
+
+        return self::getDefaultLayout($style);
     }
 }
