@@ -96,10 +96,20 @@
 }
 
 .affirm-express-checkout-minicart .affirm-express-checkout-button {
-    border-radius: 3px;
+    background: #0a0340;
+    border-radius: 2px;
     gap: 6px;
-    height: 40px;
+    height: 48px;
     line-height: 1;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button:hover,
+.affirm-express-checkout-minicart .affirm-express-checkout-button:focus {
+    background: #1a1160;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button img {
+    height: 26px;
 }
 
 .affirm-express-checkout-minicart .affirm-express-checkout-intro {
@@ -109,7 +119,7 @@
 
 .affirm-express-checkout-minicart .affirm-express-checkout-text {
     color: #fff;
-    font-size: 1.4rem;
+    font-size: 1.8rem;
 }
 
 /*
@@ -118,13 +128,13 @@
  */
 .affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button {
     display: block;
-    line-height: 40px;
+    line-height: 48px;
     text-align: center;
 }
 
 .affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button img {
     display: inline;
-    height: 20px;
+    height: 26px;
     vertical-align: baseline;
     width: auto;
 }
