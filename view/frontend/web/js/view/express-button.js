@@ -156,7 +156,8 @@ define([
             checkout = {
                 merchant: expressConfig.merchant,
                 config: {financial_product_key: null},
-                items: result.items,
+                // Enterprise returns gift wrapping and printed cards separately; the standard checkout adds them too
+                items: result.items.concat(result.wrapped_items || []),
                 order_id: result.order_increment_id,
                 discounts: result.discounts,
                 metadata: result.metadata,
