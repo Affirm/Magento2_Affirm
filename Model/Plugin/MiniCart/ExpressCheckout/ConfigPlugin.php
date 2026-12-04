@@ -58,7 +58,7 @@ class ConfigPlugin
                 'script' => $gateway['script'],
                 'locale' => $gateway['locale'],
                 'countryCode' => $gateway['countryCode'],
-                // Standard merchant block plus the Express-only fields (mirrors model/affirm.js getExpressMerchantVariant)
+                // Standard merchant block plus the Express-only fields
                 'merchant' => array_merge($gateway['merchant'], [
                     'checkout_variant' => 'express',
                     'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
