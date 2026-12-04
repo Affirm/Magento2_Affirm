@@ -112,6 +112,27 @@
     font-size: 1.4rem;
 }
 
+/*
+ * Buy now: the text and the logo sit on one baseline. Centring them in a flex row lines up the middles of the two,
+ * and the logo's arc makes its lettering look lower than the text, so lay them out inline instead.
+ */
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button {
+    display: block;
+    line-height: 40px;
+    text-align: center;
+}
+
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button img {
+    display: inline;
+    height: 20px;
+    vertical-align: baseline;
+    width: auto;
+}
+
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-text {
+    margin-right: 6px;
+}
+
 .affirm-express-checkout-minicart .affirm-express-checkout-promo {
     font-size: 1.2rem;
     margin: 6px 0 0;
