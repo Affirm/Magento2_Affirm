@@ -20,6 +20,7 @@ class ConfigExpressCheckoutTest extends TestCase
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
     private const MINICART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart';
     private const LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/minicart_layout';
+    private const STYLE_PATH = 'payment/affirm_gateway/express_checkout/minicart_style';
     private const WEBSITE_ID = 3;
 
     /**
@@ -168,6 +169,57 @@ class ConfigExpressCheckoutTest extends TestCase
             'spaces' => ['   '],
             'newlines and tabs' => ["\n\t \n"],
         ];
+    }
+
+    #[DataProvider('minicartStyles')]
+    public function testBlankMinicartLayoutFollowsTheSelectedStyle(string $style, string $file): void
+    {
+        $config = $this->config([self::STYLE_PATH => $style]);
+
+        $this->assertSame(
+            rtrim((string)file_get_contents(dirname(__DIR__, 3) . '/etc/express_checkout/' . $file)),
+            $config->getExpressCheckoutMinicartLayout()
+        );
+    }
+
+    public static function minicartStyles(): array
+    {
+        return [
+            'or continue with' => [MinicartLayout::STYLE_OR_CONTINUE_WITH, 'minicart_layout.html'],
+            'as low as' => [MinicartLayout::STYLE_AS_LOW_AS, 'minicart_layout_as_low_as.html'],
+            'buy now' => [MinicartLayout::STYLE_BUY_NOW, 'minicart_layout_buy_now.html'],
+        ];
+    }
+
+    public function testEachStyleHasItsOwnMarkup(): void
+    {
+        $layouts = array_map([MinicartLayout::class, 'getDefaultLayout'], array_keys(MinicartLayout::STYLE_FILES));
+
+        $this->assertCount(3, array_unique($layouts));
+    }
+
+    #[DataProvider('unknownStyles')]
+    public function testUnknownMinicartStyleGivesTheFirstStyle(?string $stored): void
+    {
+        $config = $this->config([self::STYLE_PATH => $stored]);
+
+        $this->assertSame(MinicartLayout::STYLE_OR_CONTINUE_WITH, $config->getExpressCheckoutMinicartStyle());
+        $this->assertSame(MinicartLayout::getDefaultLayout(), $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public static function unknownStyles(): array
+    {
+        return ['not set' => [null], 'empty' => [''], 'removed style' => ['sparkles']];
+    }
+
+    public function testConfiguredMinicartLayoutWinsOverTheSelectedStyle(): void
+    {
+        $config = $this->config([
+            self::LAYOUT_PATH => '<div>mine</div>',
+            self::STYLE_PATH => MinicartLayout::STYLE_BUY_NOW,
+        ]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutMinicartLayout());
     }
 
     public function testConfiguredMinicartLayoutIsReturnedTrimmed(): void

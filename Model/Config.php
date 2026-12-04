@@ -864,7 +864,24 @@ class Config implements ConfigInterface
             $this->getExpressWebsiteId()
         ));
 
-        return $layout !== '' ? $layout : MinicartLayout::getDefaultLayout();
+        return $layout !== '' ? $layout : MinicartLayout::getDefaultLayout($this->getExpressCheckoutMinicartStyle());
+    }
+
+    /**
+     * Look of the Express Checkout button in the mini shopping cart, one of the MinicartLayout::STYLE_* values.
+     * An unknown value gives the first style.
+     *
+     * @return string
+     */
+    public function getExpressCheckoutMinicartStyle()
+    {
+        $style = (string)$this->scopeConfig->getValue(
+            MinicartLayout::STYLE_PATH,
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        );
+
+        return isset(MinicartLayout::STYLE_FILES[$style]) ? $style : MinicartLayout::STYLE_OR_CONTINUE_WITH;
     }
 
     /**

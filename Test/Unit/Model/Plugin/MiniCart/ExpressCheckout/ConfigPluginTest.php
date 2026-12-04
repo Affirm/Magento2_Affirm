@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model\Plugin\MiniCart\ExpressCheckout;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Checkout\Block\Cart\Sidebar;
@@ -16,11 +17,13 @@ class ConfigPluginTest extends TestCase
         bool $active,
         array $result,
         ?\Throwable $providerFailure = null,
-        ?Logger $logger = null
+        ?Logger $logger = null,
+        string $style = MinicartLayout::STYLE_OR_CONTINUE_WITH
     ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
         $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
+        $affirmConfig->method('getExpressCheckoutMinicartStyle')->willReturn($style);
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
             $provider->method('getConfig')->willThrowException($providerFailure);
@@ -86,5 +89,14 @@ class ConfigPluginTest extends TestCase
         );
 
         $this->assertSame(['checkoutUrl' => '/checkout'], $result);
+    }
+
+    public function testOnlyTheAsLowAsStyleAsksForThePromoMessage()
+    {
+        $default = $this->applyPlugin(true, []);
+        $asLowAs = $this->applyPlugin(true, [], null, null, MinicartLayout::STYLE_AS_LOW_AS);
+
+        $this->assertFalse($default['affirmExpress']['promo']);
+        $this->assertTrue($asLowAs['affirmExpress']['promo']);
     }
 }

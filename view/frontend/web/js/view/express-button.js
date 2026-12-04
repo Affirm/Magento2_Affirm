@@ -30,6 +30,62 @@ define([
         },
 
         /**
+         * The "As low as" style shows Affirm's promo message, which the SDK fills in: load it on the page and
+         * fill the message again whenever the cart changes.
+         *
+         * @return {Object}
+         */
+        initialize: function () {
+            var expressConfig;
+
+            this._super();
+            expressConfig = getExpressConfig();
+            if (expressConfig && expressConfig.promo) {
+                this.loadSdk(expressConfig);
+                customerData.get('cart').subscribe(this.refreshPromo.bind(this));
+                this.refreshPromo();
+            }
+
+            return this;
+        },
+
+        /**
+         * @param {Object} expressConfig window.checkout.affirmExpress
+         */
+        loadSdk: function (expressConfig) {
+            affirmSdk.load({
+                public_api_key: expressConfig.publicApiKey,
+                script: expressConfig.script,
+                locale: expressConfig.locale,
+                country_code: expressConfig.countryCode
+            });
+        },
+
+        /**
+         * Fill in the "As low as" message once the SDK is ready; waits a tick so the new amount is in the markup.
+         */
+        refreshPromo: function () {
+            window.setTimeout(function () {
+                if (window.affirm && window.affirm.ui && window.affirm.ui.ready) {
+                    window.affirm.ui.ready(function () {
+                        window.affirm.ui.refresh();
+                    });
+                }
+            }, 0);
+        },
+
+        /**
+         * Cart subtotal in cents, for the "As low as" message
+         *
+         * @return {Number}
+         */
+        getAsLowAsAmount: function () {
+            var cart = customerData.get('cart')();
+
+            return Math.round((Number(cart.subtotalAmount) || 0) * 100);
+        },
+
+        /**
          * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm.
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
@@ -96,12 +152,7 @@ define([
             if (!result.express_checkout || !result.order_increment_id || !result.items) {
                 throw new Error('Express checkout is not available');
             }
-            affirmSdk.load({
-                public_api_key: expressConfig.publicApiKey,
-                script: expressConfig.script,
-                locale: expressConfig.locale,
-                country_code: expressConfig.countryCode
-            });
+            this.loadSdk(expressConfig);
             checkout = {
                 merchant: expressConfig.merchant,
                 config: {financial_product_key: null},
