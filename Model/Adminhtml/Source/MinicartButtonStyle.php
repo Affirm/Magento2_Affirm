@@ -15,7 +15,7 @@ class MinicartButtonStyle implements OptionSourceInterface
     public function toOptionArray()
     {
         return [
-            ['value' => MinicartLayout::STYLE_OR_CONTINUE_WITH, 'label' => __('Or continue with Affirm')],
+            ['value' => MinicartLayout::STYLE_OR_CONTINUE_WITH, 'label' => __('Default')],
             ['value' => MinicartLayout::STYLE_AS_LOW_AS, 'label' => __('Affirm with "As low as" message')],
             ['value' => MinicartLayout::STYLE_BUY_NOW, 'label' => __('Buy now with Affirm')],
         ];
