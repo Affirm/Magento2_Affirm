@@ -9,7 +9,6 @@ use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\QuoteResolution;
 use Astound\Affirm\Model\Express\QuoteResolver;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
-use Astound\Affirm\Model\Express\StoreCurrencyValidator;
 use Astound\Affirm\Model\Express\AffirmSignatureValidator;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
@@ -207,7 +206,6 @@ class ShippingTotalsTest extends TestCase
      * @param array $headers request headers, defaults to a valid JSON content type and signature
      * @param \Throwable|null $resolverThrows thrown by the quote lookup (an unexpected failure)
      * @param \Closure|null $configureLogger receives the Logger mock to set expectations on
-     * @param array|null $currencyError error returned by the store currency check; the quote lookup must then not run
      * @param array|null $resolverError error the quote lookup returns instead of a quote
      */
     private function call(
@@ -218,7 +216,6 @@ class ShippingTotalsTest extends TestCase
         ?string $countryId = 'US',
         ?\Throwable $resolverThrows = null,
         ?\Closure $configureLogger = null,
-        ?array $currencyError = null,
         ?array $resolverError = null
     ): array {
         $rawBody = $rawBody ?? json_encode($this->payload());
@@ -243,13 +240,8 @@ class ShippingTotalsTest extends TestCase
         $config->method('isExpressCheckoutEnabled')->willReturn($expressEnabled);
         $config->method('getPrivateApiKey')->willReturn(self::KEY);
 
-        $currencyValidator = $this->createMock(StoreCurrencyValidator::class);
-        $currencyValidator->method('validate')->willReturn($currencyError);
-
         $resolver = $this->createMock(QuoteResolver::class);
-        if ($currencyError) {
-            $resolver->expects($this->never())->method('resolve');
-        } elseif ($resolverThrows) {
+        if ($resolverThrows) {
             $resolver->method('resolve')->willThrowException($resolverThrows);
         } elseif ($resolverError) {
             $resolver->method('resolve')->willReturn(QuoteResolution::failed(
@@ -272,7 +264,6 @@ class ShippingTotalsTest extends TestCase
             $jsonFactory,
             $config,
             new AffirmSignatureValidator(),
-            $currencyValidator,
             $resolver,
             $this->calculator($countryId),
             $logger
@@ -638,21 +629,6 @@ class ShippingTotalsTest extends TestCase
         $this->call(json_encode($payload));
 
         $this->assertError(Errors::INVALID_SHIPPING_ADDRESS, 'Shipping address is missing or malformed', ['shipping']);
-    }
-
-    /**
-     * A currency the store does not accept answers 422 CURRENCY_MISMATCH before the quote is looked up (the
-     * resolver is never called).
-     */
-    public function testCurrencyTheStoreDoesNotAcceptIsRejectedBeforeTheOrderIsLookedUp(): void
-    {
-        $this->call(currencyError: [
-            'error_code' => Errors::CURRENCY_MISMATCH,
-            'message' => 'Currency is not supported by this store',
-            'fields' => ['currency'],
-        ]);
-
-        $this->assertError(Errors::CURRENCY_MISMATCH, 'Currency is not supported by this store', ['currency']);
     }
 
     /**

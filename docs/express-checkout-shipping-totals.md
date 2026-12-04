@@ -96,7 +96,7 @@ excludes tax and shipping; `total` is the quote grand total with that option app
 | `INVALID_SHIPPING_ADDRESS` | The address is missing required fields or does not exist |
 | `UNSUPPORTED_SHIPPING_ZONE` | Valid address in a country or region the store does not ship to |
 | `ORDER_NOT_FOUND` | `order_id` does not match an active quote |
-| `CURRENCY_MISMATCH` | `currency` is not accepted by the store, or differs from the quote's currency |
+| `CURRENCY_MISMATCH` | `currency` differs from the quote's currency |
 | `INVENTORY_UNAVAILABLE` | An item in the quote is no longer available |
 | `SHIPPING_METHOD_UNAVAILABLE` | No shipping rate is available for the address |
 | `INTERNAL_SERVER_ERROR` | Unexpected failure while calculating, answered with `500` (details are in the Magento logs) |
