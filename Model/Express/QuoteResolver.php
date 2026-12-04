@@ -60,7 +60,7 @@ class QuoteResolver
             return QuoteResolution::failed(Errors::ORDER_NOT_FOUND, 'No active order found for order_id');
         }
 
-        // The currency must also be the one the order was created in (store-level support is StoreCurrencyValidator)
+        // The currency must also be the one the order was created in
         if (strtoupper((string)$currency) !== strtoupper((string)$quote->getQuoteCurrencyCode())) {
             return QuoteResolution::failed(
                 Errors::CURRENCY_MISMATCH,
