@@ -315,37 +315,65 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertEmpty($quote->getCouponCode());
     }
 
-    /**
-     * A quote with the totals collected: real magic getters and setters, only the shipping address is given
-     */
-    private function quoteWithTotals(float $subtotalWithDiscount, float $shippingDiscount): Quote
+    public function testSubtotalIsTheAmountAfterDiscountsForAffirmsAddress()
     {
-        $address = $this->getMockBuilder(Address::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $address->setData(['base_shipping_discount_amount' => $shippingDiscount]);
+        // A cart rule on the zip: the shopper's own address (empty) gets no discount, Affirm's address does
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        // Real magic getters and setters: the collection is the only thing mocked
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getShippingAddress'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
             ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
+            $quote->setData('base_subtotal_with_discount', $address->getPostcode() === '94105' ? 645.59 : 806.99);
+            return $quote;
+        });
         $quote->method('getShippingAddress')->willReturn($address);
-        $quote->setData(['subtotal' => 806.99, 'base_subtotal_with_discount' => $subtotalWithDiscount]);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
 
-        return $quote;
-    }
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');
 
-    public function testSubtotalIsTheAmountAfterDiscounts()
-    {
-        $quote = $this->quoteWithTotals(645.59, 0.0);
-
-        $this->assertSame(64559, $this->calculator()->getSubtotal($quote, 'USD'));
+        $this->assertSame(64559, $calculation->getSubtotal());
     }
 
     public function testSubtotalDoesNotTakeTheShippingDiscountOffAgain()
     {
         // 100 of items less a 10 item discount and a 4 shipping discount: Magento's subtotal with discount is 86, and
         // the shipping amount of each option is already after the 4, so the subtotal reported is the 90 of the items
-        $quote = $this->quoteWithTotals(86.0, 4.0);
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
+            $quote->setData('base_subtotal_with_discount', 86.0);
+            $address->setData('base_shipping_discount_amount', 4.0);
+            return $quote;
+        });
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
 
-        $this->assertSame(9000, $this->calculator()->getSubtotal($quote, 'USD'));
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertSame(9000, $calculation->getSubtotal());
     }
 
     public function testAmountsAreInTheBaseCurrencyWhenTheQuoteCurrencyIsAnother()
@@ -382,11 +410,10 @@ class ShippingTotalsCalculatorTest extends TestCase
             'grand_total' => 155.25,
         ]);
 
-        $calculator = $this->calculator();
-        $calculation = $calculator->calculate($quote, $this->shipping(), 'CAD');
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'CAD');
 
         $option = $calculation->getOptions()[0];
-        $this->assertSame(10000, $calculator->getSubtotal($quote, 'CAD'));
+        $this->assertSame(10000, $calculation->getSubtotal());
         $this->assertSame([1000, 500, 11500], [$option['shipping_amount'], $option['tax_amount'], $option['total']]);
     }
 

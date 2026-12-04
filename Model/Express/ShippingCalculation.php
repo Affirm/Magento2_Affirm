@@ -2,34 +2,41 @@
 namespace Astound\Affirm\Model\Express;
 
 /**
- * Outcome of ShippingTotalsCalculator::calculate(): the shipping options with their totals, or one error in the
- * shape Affirm expects ({ error_code, message, fields? }).
+ * Outcome of ShippingTotalsCalculator::calculate(): the shipping options with their totals and the subtotal they were
+ * priced on, or one error in the shape Affirm expects ({ error_code, message, fields? }).
  */
 final class ShippingCalculation
 {
     /** @var array[]|null */
     private $options;
 
+    /** @var int|null */
+    private $subtotal;
+
     /** @var array|null */
     private $error;
 
     /**
      * @param array[]|null $options
+     * @param int|null $subtotal
      * @param array|null $error
      */
-    private function __construct($options, $error)
+    private function __construct($options, $subtotal, $error)
     {
         $this->options = $options;
+        $this->subtotal = $subtotal;
         $this->error = $error;
     }
 
     /**
      * @param array[] $options One entry per available shipping method
+     * @param int $subtotal Item cost after discounts, excluding tax and shipping, in minor units, for the same
+     *                      address the options were priced with
      * @return self
      */
-    public static function calculated(array $options)
+    public static function calculated(array $options, $subtotal)
     {
-        return new self($options, null);
+        return new self($options, $subtotal, null);
     }
 
     /**
@@ -44,7 +51,7 @@ final class ShippingCalculation
         if ($fields) {
             $error['fields'] = $fields;
         }
-        return new self(null, $error);
+        return new self(null, null, $error);
     }
 
     /**
@@ -61,6 +68,14 @@ final class ShippingCalculation
     public function getOptions()
     {
         return $this->options ?? [];
+    }
+
+    /**
+     * @return int Subtotal in minor units; 0 unless calculated
+     */
+    public function getSubtotal()
+    {
+        return $this->subtotal ?? 0;
     }
 
     /**

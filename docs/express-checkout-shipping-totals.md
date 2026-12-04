@@ -76,7 +76,8 @@ Amounts are integers in minor currency units (cents).
 
 `shipping_type` is the Magento rate code (`<carrier>_<method>`). Affirm returns the option the shopper picked in
 the checkout it later sends back, and that code is what the order uses as its shipping method. `subtotal`
-excludes tax and shipping; `total` is the quote grand total with that option applied.
+excludes tax and shipping and is taken with Affirm's shipping address applied, like each option's `total`;
+`total` is the quote grand total with that option applied.
 
 ## Error responses
 

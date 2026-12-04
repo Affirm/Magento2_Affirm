@@ -125,10 +125,7 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             $response = new ShippingTotalsResponse(
                 orderId: $shippingTotalsRequest->getOrderId(),
                 currency: $shippingTotalsRequest->getCurrency(),
-                subtotal: $this->calculator->getSubtotal(
-                    quote: $quote,
-                    currency: $shippingTotalsRequest->getCurrency()
-                ),
+                subtotal: $shippingCalculation->getSubtotal(),
                 shippingOptions: $shippingCalculation->getOptions()
             );
             $this->logger->debug('Affirm express shipping-totals response', [
