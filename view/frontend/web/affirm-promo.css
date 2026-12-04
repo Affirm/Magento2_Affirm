@@ -89,8 +89,9 @@
 }
 
 /* Mini cart button: a navy block with the Affirm logo, in one of three styles (see the minicart layouts) */
+/* Same side margins as the Proceed to Checkout button, whose own bottom margin is the gap above this block */
 .affirm-express-checkout-minicart {
-    margin-top: 10px;
+    margin: 0 10px 15px;
     text-align: center;
 }
 
