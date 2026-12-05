@@ -286,7 +286,7 @@ class ShippingTotalsCalculator
      * @param array $shipping
      * @return ShippingCalculation|null Null once the address is on the quote; otherwise the failed calculation
      */
-    private function applyAddress($quote, array $shipping)
+    public function applyAddress($quote, array $shipping)
     {
         $result = $this->resolveCountry($quote, $shipping);
         if ($result->hasErrors()) {
@@ -351,6 +351,19 @@ class ShippingTotalsCalculator
     }
 
     /**
+     * Affirm sends ISO 3166-1 alpha-3 country codes (USA / CAN); Magento's address country_id is alpha-2.
+     * Accepts either and returns the Magento country id, or null when the country is unknown.
+     *
+     * @param string $code
+     * @return string|null
+     */
+    public function resolveCountryId($code)
+    {
+        $countryId = $this->countryFactory->create()->loadByCode(trim((string)$code))->getCountryId();
+        return $countryId ?: null;
+    }
+
+    /**
      * Look up the country Affirm sent and check the store ships there.
      *
      * @param \Magento\Quote\Model\Quote $quote
@@ -359,8 +372,7 @@ class ShippingTotalsCalculator
      */
     private function resolveCountry($quote, array $shipping)
     {
-        $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping['country']));
-        $countryId = $country->getCountryId();
+        $countryId = $this->resolveCountryId($shipping['country']);
         if (!$countryId) {
             return CountryResolution::failed(
                 Errors::INVALID_SHIPPING_ADDRESS,
