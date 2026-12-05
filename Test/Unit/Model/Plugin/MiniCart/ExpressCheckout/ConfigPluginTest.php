@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model\Plugin\MiniCart\ExpressCheckout;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin;
 use Astound\Affirm\Model\Ui\ConfigProvider;
@@ -19,13 +20,15 @@ class ConfigPluginTest extends TestCase
         bool $cartActive = false,
         ?\Throwable $providerFailure = null,
         ?Logger $logger = null,
-        string $style = MinicartLayout::STYLE_OR_CONTINUE_WITH
+        string $style = MinicartLayout::STYLE_OR_CONTINUE_WITH,
+        string $cartStyle = CartLayout::STYLE_CHECK_OUT_WITH
     ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
         $affirmConfig->method('isExpressCheckoutCartActive')->willReturn($cartActive);
         $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
         $affirmConfig->method('getExpressCheckoutMinicartStyle')->willReturn($style);
+        $affirmConfig->method('getExpressCheckoutCartStyle')->willReturn($cartStyle);
         $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn('<div>cart layout</div>');
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
@@ -110,5 +113,14 @@ class ConfigPluginTest extends TestCase
 
         $this->assertFalse($default['affirmExpress']['promo']);
         $this->assertTrue($asLowAs['affirmExpress']['promo']);
+    }
+
+    public function testTheCartAsLowAsStyleAsksForThePromoMessageWhenTheCartButtonIsOn()
+    {
+        $on = $this->applyPlugin(false, [], true, null, null, MinicartLayout::STYLE_OR_CONTINUE_WITH, CartLayout::STYLE_AS_LOW_AS);
+        $off = $this->applyPlugin(true, [], false, null, null, MinicartLayout::STYLE_OR_CONTINUE_WITH, CartLayout::STYLE_AS_LOW_AS);
+
+        $this->assertTrue($on['affirmExpress']['promo']);
+        $this->assertFalse($off['affirmExpress']['promo']);
     }
 }

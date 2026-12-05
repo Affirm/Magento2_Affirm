@@ -4,6 +4,7 @@ namespace Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Model\StoreManagerInterface;
@@ -70,7 +71,9 @@ class ConfigPlugin
                 'cartActive' => $cartActive,
                 'layout' => $this->affirmConfig->getExpressCheckoutMinicartLayout(),
                 // The "As low as" style shows Affirm's promo message, which needs the SDK on the page
-                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS,
+                'promo' => $this->affirmConfig->getExpressCheckoutMinicartStyle() === MinicartLayout::STYLE_AS_LOW_AS
+                    || ($cartActive
+                        && $this->affirmConfig->getExpressCheckoutCartStyle() === CartLayout::STYLE_AS_LOW_AS),
                 'cartLayout' => $this->affirmConfig->getExpressCheckoutCartLayout()
             ];
         } catch (\Throwable $e) {
