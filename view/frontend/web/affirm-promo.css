@@ -11,3 +11,145 @@
     margin: 0 .3em !important;
     vertical-align: baseline !important;
 }
+
+.affirm-express-checkout {
+    margin-top: 10px;
+}
+
+.affirm-express-checkout .affirm-express-checkout-button {
+    align-items: center;
+    background: #0a0a3c;
+    border: 0;
+    border-radius: 999px;
+    display: flex;
+    height: 44px;
+    justify-content: center;
+    padding: 0 20px;
+    width: 100%;
+}
+
+.affirm-express-checkout .affirm-express-checkout-button:hover,
+.affirm-express-checkout .affirm-express-checkout-button:focus {
+    background: #1b1b5c;
+    border: 0;
+}
+
+.affirm-express-checkout .affirm-express-checkout-button img {
+    height: 22px;
+    width: auto;
+}
+
+/* The logo is the visible label; the text is for screen readers */
+.affirm-express-checkout .affirm-express-checkout-label {
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+/*
+ * Mini shopping cart. The Express block renders in the stock "extraInfo" region, which is above "Proceed to
+ * Checkout"; the cart content is laid out as a flex column so the block can be ordered below that button.
+ * Flex items ignore floats, so the item count and the subtotal share a row instead.
+ *
+ * Only applied to a cart that contains the Express block (the template renders it only when Express and the
+ * minicart button are on), and only where :has() is supported: anywhere else the stock minicart is untouched.
+ */
+@supports selector(:has(a)) {
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > * {
+        box-sizing: border-box;
+        flex: 0 0 100%;
+    }
+
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .items-total,
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .subtotal {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .actions:has(> .primary) {
+        order: 1;
+    }
+
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .affirm-express-minicart {
+        order: 2;
+    }
+
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .subtitle,
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .minicart-items-wrapper,
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .actions:not(:has(> .primary)),
+    .minicart-wrapper .block-minicart .block-content:has(> .affirm-express-minicart) > .minicart-widgets {
+        order: 3;
+    }
+}
+
+/* Mini cart button: a navy block with the Affirm logo, in one of three styles (see the minicart layouts) */
+/* Same side margins as the Proceed to Checkout button, whose own bottom margin is the gap above this block */
+.affirm-express-checkout-minicart {
+    margin: 0 10px 15px;
+    text-align: center;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button {
+    background: #1a1160;
+    border-radius: 2px;
+    gap: 6px;
+    height: 48px;
+    line-height: 1;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button:hover,
+.affirm-express-checkout-minicart .affirm-express-checkout-button:focus {
+    background: #1a1160;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button img {
+    height: 26px;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-intro {
+    font-size: 1.2rem;
+    margin: 0 0 6px;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-text {
+    color: #fff;
+    font-size: 1.8rem;
+}
+
+/*
+ * Buy now: the text and the logo sit on one baseline. Centring them in a flex row lines up the middles of the two,
+ * and the logo's arc makes its lettering look lower than the text, so lay them out inline instead.
+ */
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button {
+    display: block;
+    line-height: 48px;
+    text-align: center;
+}
+
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button img {
+    display: inline;
+    height: 26px;
+    vertical-align: baseline;
+    width: auto;
+}
+
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-text {
+    margin-right: 6px;
+}
+
+/* Three classes: Luma's ".block p:last-child { margin: 0 }" would otherwise remove the gap under the button */
+.affirm-express-checkout.affirm-express-checkout-minicart .affirm-express-checkout-promo {
+    font-size: 1.2rem;
+    margin: 6px 0 0;
+}

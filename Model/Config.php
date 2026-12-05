@@ -44,6 +44,7 @@ use Magento\Directory\Model\Currency;
 use Magento\Tax\Model\Config as TaxConfig;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Entity\Attribute\Source\FinancingProgramType;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 
 /**
  * Config class
@@ -834,6 +835,53 @@ class Config implements ConfigInterface
                 )
             ]
         );
+    }
+
+    /**
+     * Whether the Express Checkout button is shown in the mini shopping cart
+     *
+     * @return bool
+     */
+    public function isExpressCheckoutMinicartActive()
+    {
+        return $this->isExpressCheckoutActive() && (bool)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart',
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        );
+    }
+
+    /**
+     * Mini Shopping Cart layout markup for the Express Checkout button; falls back to the default when empty.
+     *
+     * @return string
+     */
+    public function getExpressCheckoutMinicartLayout()
+    {
+        $layout = trim((string)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/express_checkout/minicart_layout',
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        ));
+
+        return $layout !== '' ? $layout : MinicartLayout::getDefaultLayout($this->getExpressCheckoutMinicartStyle());
+    }
+
+    /**
+     * Look of the Express Checkout button in the mini shopping cart, one of the MinicartLayout::STYLE_* values.
+     * An unknown value gives the first style.
+     *
+     * @return string
+     */
+    public function getExpressCheckoutMinicartStyle()
+    {
+        $style = (string)$this->scopeConfig->getValue(
+            MinicartLayout::STYLE_PATH,
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        );
+
+        return isset(MinicartLayout::STYLE_FILES[$style]) ? $style : MinicartLayout::STYLE_OR_CONTINUE_WITH;
     }
 
     /**

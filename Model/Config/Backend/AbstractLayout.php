@@ -65,6 +65,17 @@ abstract class AbstractLayout extends Value
     }
 
     /**
+     * The default markup for the scope being loaded or saved. A layout setting whose default depends on another
+     * setting overrides this.
+     *
+     * @return string
+     */
+    protected function getDefaultLayoutForScope()
+    {
+        return static::getDefaultLayout();
+    }
+
+    /**
      * Show the default layout in the admin when nothing is stored.
      *
      * @return $this
@@ -72,7 +83,7 @@ abstract class AbstractLayout extends Value
     protected function _afterLoad()
     {
         if (trim((string)$this->getValue()) === '') {
-            $this->setValue(static::getDefaultLayout());
+            $this->setValue($this->getDefaultLayoutForScope());
         }
 
         return parent::_afterLoad();
@@ -88,7 +99,7 @@ abstract class AbstractLayout extends Value
     public function beforeSave()
     {
         $value = trim((string)$this->getValue());
-        if ($value === '' || $this->normalize($value) === $this->normalize(static::getDefaultLayout())) {
+        if ($value === '' || $this->normalize($value) === $this->normalize($this->getDefaultLayoutForScope())) {
             $this->setValue('');
         }
 

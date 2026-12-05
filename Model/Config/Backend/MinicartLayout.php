@@ -42,5 +42,50 @@ namespace Astound\Affirm\Model\Config\Backend;
  */
 class MinicartLayout extends AbstractLayout
 {
+    const STYLE_OR_CONTINUE_WITH = 'or_continue_with';
+    const STYLE_AS_LOW_AS = 'as_low_as';
+    const STYLE_BUY_NOW = 'buy_now';
+
+    const STYLE_PATH = 'payment/affirm_gateway/express_checkout/minicart_style';
+
     const DEFAULT_LAYOUT_FILE = 'minicart_layout.html';
+
+    /**
+     * Default markup file of each style
+     */
+    const STYLE_FILES = [
+        self::STYLE_OR_CONTINUE_WITH => 'minicart_layout.html',
+        self::STYLE_AS_LOW_AS => 'minicart_layout_as_low_as.html',
+        self::STYLE_BUY_NOW => 'minicart_layout_buy_now.html',
+    ];
+
+    /**
+     * Default markup of a style; an unknown or empty style gives the first one.
+     *
+     * @param string|null $style
+     * @return string
+     */
+    public static function getDefaultLayout($style = null)
+    {
+        $file = self::STYLE_FILES[$style] ?? self::DEFAULT_LAYOUT_FILE;
+        $path = dirname(__DIR__, 3) . '/etc/express_checkout/' . $file;
+
+        return rtrim((string)file_get_contents($path));
+    }
+
+    /**
+     * The default shown in the admin, and the one the saved value is compared with, follows the style being saved
+     * with it; with none posted (e.g. the style inherits its value), the style stored for this scope.
+     *
+     * @return string
+     */
+    protected function getDefaultLayoutForScope()
+    {
+        $style = $this->getFieldsetDataValue('minicart_style');
+        if (!isset(self::STYLE_FILES[$style])) {
+            $style = $this->_config->getValue(self::STYLE_PATH, $this->getScope() ?: 'default', $this->getScopeId());
+        }
+
+        return self::getDefaultLayout($style);
+    }
 }

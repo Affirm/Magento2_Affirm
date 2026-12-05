@@ -1,10 +1,12 @@
 <!-- ko if: isVisible() -->
-<div class="affirm-express-checkout">
+<div class="affirm-express-checkout affirm-express-checkout-minicart affirm-express-style-or-continue-with">
+    <p class="affirm-express-checkout-intro"><!-- ko i18n: 'Or continue with' --><!-- /ko --></p>
     <button type="button"
             id="affirm-express-btn-minicart"
             class="action primary affirm-express-checkout-button"
             data-bind="click: startExpressCheckout, attr: {title: $t('Checkout with Affirm Express')}">
-        <span><!-- ko i18n: 'Checkout with Affirm Express' --><!-- /ko --></span>
+        <img src="https://cdn-assets.affirm.com/images/white_logo-transparent_bg.png" alt=""/>
+        <span class="affirm-express-checkout-label"><!-- ko i18n: 'Checkout with Affirm Express' --><!-- /ko --></span>
     </button>
 </div>
 <!-- /ko -->

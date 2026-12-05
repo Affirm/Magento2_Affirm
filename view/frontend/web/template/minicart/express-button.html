@@ -1,0 +1,5 @@
+<!-- Markup comes from the "Mini Shopping Cart layout" setting; it may use isVisible() and startExpressCheckout() -->
+<!-- Not rendered when Express or the minicart button is off, so the stock minicart is left as it is (see affirm-promo.css) -->
+<!-- ko if: getLayout() -->
+<div class="affirm-express-minicart" data-bind="bindHtml: getLayout()"></div>
+<!-- /ko -->
