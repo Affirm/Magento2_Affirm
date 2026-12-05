@@ -1,5 +1,5 @@
 /**
- * Affirm Express Checkout button shown in the minicart under "Go to Checkout".
+ * Affirm Express Checkout button shown in the minicart and on the cart page under "Go to Checkout".
  * Runs outside the checkout page, so it does not use the checkout quote model or
  * window.checkoutConfig; config comes from window.checkout.affirmExpress.
  */
@@ -26,7 +26,9 @@ define([
 
     return Component.extend({
         defaults: {
-            template: 'Astound_Affirm/minicart/express-button'
+            template: 'Astound_Affirm/minicart/express-button',
+            // 'minicart' or 'cart': which "Enable button in ..." setting controls this instance
+            location: 'minicart'
         },
 
         /**
@@ -86,10 +88,11 @@ define([
         },
 
         /**
-         * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm.
+         * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm
+         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location).
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
-         * Empty when Express or the minicart button is off: the component is registered on every page and
+         * Empty when Express or the button is off: the component is registered on every page and
          * window.checkout.affirmExpress is not set then.
          *
          * @return {String}
@@ -97,7 +100,11 @@ define([
         getLayout: function () {
             var expressConfig = getExpressConfig();
 
-            return expressConfig ? expressConfig.layout : '';
+            if (!expressConfig) {
+                return '';
+            }
+
+            return this.location === 'cart' ? expressConfig.cartLayout : expressConfig.layout;
         },
 
         /**
@@ -109,7 +116,7 @@ define([
             var cart = customerData.get('cart')();
             var expressConfig = getExpressConfig();
 
-            return !!expressConfig && !!cart.summary_count && !!cart.possible_onepage_checkout;
+            return !!expressConfig && !!expressConfig[this.location + 'Active'] && !!cart.summary_count && !!cart.possible_onepage_checkout;
         },
 
         /**
