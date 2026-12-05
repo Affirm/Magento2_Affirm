@@ -899,7 +899,8 @@ class Config implements ConfigInterface
     }
 
     /**
-     * Shopping Cart layout markup for the Express Checkout button; falls back to the default when empty.
+     * Shopping Cart layout markup for the Express Checkout button; falls back to the default of the selected
+     * style when empty.
      *
      * @return string
      */
@@ -907,10 +908,28 @@ class Config implements ConfigInterface
     {
         $layout = trim((string)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/cart_layout',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         ));
 
-        return $layout !== '' ? $layout : CartLayout::getDefaultLayout();
+        return $layout !== '' ? $layout : CartLayout::getDefaultLayout($this->getExpressCheckoutCartStyle());
+    }
+
+    /**
+     * Look of the Express Checkout button on the cart page, one of the CartLayout::STYLE_* values.
+     * An unknown value gives "Check out with".
+     *
+     * @return string
+     */
+    public function getExpressCheckoutCartStyle()
+    {
+        $style = (string)$this->scopeConfig->getValue(
+            CartLayout::STYLE_PATH,
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        );
+
+        return isset(CartLayout::STYLE_FILES[$style]) ? $style : CartLayout::STYLE_CHECK_OUT_WITH;
     }
 
     /**

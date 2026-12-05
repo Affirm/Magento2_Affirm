@@ -167,4 +167,52 @@ class AbstractLayoutTest extends TestCase
 
         $this->assertSame('', $model->getValue());
     }
+
+    private function cartLayoutWithStyle(string $style, string $value): CartLayout
+    {
+        $context = $this->createMock(Context::class);
+        $context->method('getEventDispatcher')->willReturn($this->createMock(ManagerInterface::class));
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->with(CartLayout::STYLE_PATH)->willReturn($style);
+
+        $model = new CartLayout(
+            $context,
+            $this->createMock(Registry::class),
+            $scopeConfig,
+            $this->createMock(TypeListInterface::class)
+        );
+        $model->setData('value', $value);
+        return $model;
+    }
+
+    public function testCartLayoutShowsTheDefaultOfTheStoredStyleWhenNothingIsSaved(): void
+    {
+        $model = $this->cartLayoutWithStyle(CartLayout::STYLE_BUY_NOW, '');
+        $this->afterLoad($model);
+
+        $this->assertSame(CartLayout::getDefaultLayout(CartLayout::STYLE_BUY_NOW), $model->getValue());
+    }
+
+    public function testCartLayoutUnchangedFromTheStoredStylesDefaultIsSavedEmpty(): void
+    {
+        $model = $this->cartLayoutWithStyle(
+            CartLayout::STYLE_AS_LOW_AS,
+            CartLayout::getDefaultLayout(CartLayout::STYLE_AS_LOW_AS)
+        );
+        $model->beforeSave();
+
+        $this->assertSame('', $model->getValue());
+    }
+
+    public function testCartLayoutIsComparedWithTheStylePostedWithIt(): void
+    {
+        $model = $this->cartLayoutWithStyle(
+            CartLayout::STYLE_AS_LOW_AS,
+            CartLayout::getDefaultLayout(CartLayout::STYLE_BUY_NOW)
+        );
+        $model->setData('fieldset_data', ['cart_style' => CartLayout::STYLE_BUY_NOW]);
+        $model->beforeSave();
+
+        $this->assertSame('', $model->getValue());
+    }
 }
