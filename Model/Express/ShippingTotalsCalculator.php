@@ -62,12 +62,12 @@ class ShippingTotalsCalculator
 
     /**
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping Affirm shipping object (line1, line2, city, state, zipcode, country)
+     * @param ShippingAddress $shipping The address Affirm sent
      * @param string $currency
      * @return ShippingCalculation The shipping options, or INVALID_SHIPPING_ADDRESS / UNSUPPORTED_SHIPPING_ZONE /
      *                             SHIPPING_METHOD_UNAVAILABLE / INVENTORY_UNAVAILABLE as an error
      */
-    public function calculate($quote, array $shipping, $currency)
+    public function calculate($quote, ShippingAddress $shipping, $currency)
     {
         // Affirm's address and every shipping method tried are written onto the shopper's own quote address to get
         // rates and totals, so what the address held is put back afterwards, whatever the outcome: the quote ends as
@@ -114,12 +114,12 @@ class ShippingTotalsCalculator
     /**
      * @param \Magento\Quote\Model\Quote $quote
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
-     * @param array $shipping Affirm shipping object
+     * @param ShippingAddress $shipping The address Affirm sent
      * @param string $currency
      * @param string|null $couponCode The quote's coupon code before the calculation
      * @return ShippingCalculation
      */
-    private function calculateForAddress($quote, $address, array $shipping, $currency, $couponCode)
+    private function calculateForAddress($quote, $address, ShippingAddress $shipping, $currency, $couponCode)
     {
         $addressFailure = $this->applyAddress($quote, $shipping);
         if ($addressFailure !== null) {
@@ -338,10 +338,10 @@ class ShippingTotalsCalculator
 
     /**
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @return ShippingCalculation|null Null once the address is on the quote; otherwise the failed calculation
      */
-    private function applyAddress($quote, array $shipping)
+    private function applyAddress($quote, ShippingAddress $shipping)
     {
         $result = $this->resolveCountry($quote, $shipping);
         if ($result->hasErrors()) {
@@ -357,14 +357,14 @@ class ShippingTotalsCalculator
         }
 
         // Magento stores the street of a quote address as an array of lines: Affirm's line1, then line2 if it sent one.
-        $street = [$shipping['line1']];
-        if (!empty($shipping['line2'])) {
-            $street[] = $shipping['line2'];
+        $street = [$shipping->getLine1()];
+        if ($shipping->getLine2() !== null) {
+            $street[] = $shipping->getLine2();
         }
         $quote->getShippingAddress()->addData([
             'street' => $street,
-            'city' => $shipping['city'],
-            'postcode' => $shipping['zipcode'],
+            'city' => $shipping->getCity(),
+            'postcode' => $shipping->getZipcode(),
             'country_id' => $countryId,
             'region' => $regionResult->getRegionName(),
             'region_id' => $regionResult->getRegionId(),
@@ -375,17 +375,17 @@ class ShippingTotalsCalculator
     /**
      * Match the state Affirm sent to one of the country's regions.
      *
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @param string $countryId The Magento country id
      * @return RegionResolution The region (its id is null when none matched and the country does not require one),
      *                          or INVALID_SHIPPING_ADDRESS
      */
-    private function resolveRegion(array $shipping, $countryId)
+    private function resolveRegion(ShippingAddress $shipping, $countryId)
     {
         // Affirm's "state" may be a code (CA) or a name (California); Magento needs the region id, so try the code,
         // then the name. Only whitespace is trimmed: both lookups are case-insensitive through the database collation,
         // and a name is matched against Magento's default (English) region name, so a localized one is not matched.
-        $state = trim((string)$shipping['state']);
+        $state = trim((string)$shipping->getState());
         $region = $this->regionFactory->create()->loadByCode($state, $countryId);
         if (!$region->getId()) {
             $region = $this->regionFactory->create()->loadByName($state, $countryId);
@@ -409,15 +409,15 @@ class ShippingTotalsCalculator
      * Look up the country Affirm sent and check the store ships there.
      *
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @return CountryResolution The Magento country id, or UNSUPPORTED_SHIPPING_ZONE / INVALID_SHIPPING_ADDRESS
      */
-    private function resolveCountry($quote, array $shipping)
+    private function resolveCountry($quote, ShippingAddress $shipping)
     {
         // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
         // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
         try {
-            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping['country']));
+            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping->getCountry()));
             $countryId = $country->getCountryId();
         } catch (LocalizedException $e) {
             $countryId = null;

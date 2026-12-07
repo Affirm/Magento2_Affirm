@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Controller\Express;
 
 use Astound\Affirm\Model\Express\Errors;
+use Astound\Affirm\Model\Express\ShippingAddress;
 
 /**
  * The parsed body of the Shipping & Totals callback: { "order_id", "currency", "shipping": { line1, line2?, city,
@@ -20,7 +21,7 @@ final class ShippingTotalsRequest
     /** @var string */
     private $currency;
 
-    /** @var array */
+    /** @var ShippingAddress|null */
     private $shipping;
 
     /** @var array[] */
@@ -29,10 +30,10 @@ final class ShippingTotalsRequest
     /**
      * @param string $orderId
      * @param string $currency
-     * @param array $shipping
+     * @param ShippingAddress|null $shipping
      * @param array[] $errors
      */
-    private function __construct($orderId, $currency, array $shipping, array $errors)
+    private function __construct($orderId, $currency, $shipping, array $errors)
     {
         $this->orderId = $orderId;
         $this->currency = $currency;
@@ -96,7 +97,7 @@ final class ShippingTotalsRequest
         if ($errors) {
             return self::invalid($errors);
         }
-        return new self($payload['order_id'], $payload['currency'], $payload['shipping'], []);
+        return new self($payload['order_id'], $payload['currency'], ShippingAddress::fromArray($payload['shipping']), []);
     }
 
     /**
@@ -136,7 +137,7 @@ final class ShippingTotalsRequest
     }
 
     /**
-     * @return array Shipping address as sent (line1, line2?, city, state, zipcode, country)
+     * @return ShippingAddress
      * @throws \LogicException When the request is not valid
      */
     public function getShipping()
@@ -175,7 +176,7 @@ final class ShippingTotalsRequest
      */
     private static function invalid(array $errors)
     {
-        return new self('', '', [], $errors);
+        return new self('', '', null, $errors);
     }
 
     /**

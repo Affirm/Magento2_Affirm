@@ -108,14 +108,14 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             $this->logger->debug('Affirm express shipping-totals request', [
                 'order_id' => $shippingTotalsRequest->getOrderId(),
                 'currency' => $shippingTotalsRequest->getCurrency(),
-                'city' => $shipping['city'] ?? null,
-                'state' => $shipping['state'] ?? null,
-                'zipcode' => $shipping['zipcode'] ?? null,
-                'country' => $shipping['country'] ?? null,
+                'city' => $shipping->getCity(),
+                'state' => $shipping->getState(),
+                'zipcode' => $shipping->getZipcode(),
+                'country' => $shipping->getCountry(),
             ]);
             $shippingCalculation = $this->calculator->calculate(
                 quote: $quote,
-                shipping: $shippingTotalsRequest->getShipping(),
+                shipping: $shipping,
                 currency: $shippingTotalsRequest->getCurrency()
             );
             if ($shippingCalculation->hasErrors()) {

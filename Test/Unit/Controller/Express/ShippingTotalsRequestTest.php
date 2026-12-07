@@ -54,7 +54,18 @@ class ShippingTotalsRequestTest extends TestCase
         $this->assertSame([], $request->getErrors());
         $this->assertSame('000000017', $request->getOrderId());
         $this->assertSame('USD', $request->getCurrency());
-        $this->assertSame($this->payload()['shipping'], $request->getShipping());
+        $shipping = $request->getShipping();
+        $this->assertSame(
+            ['650 California St', 'Floor 12', 'San Francisco', 'CA', '94108', 'USA'],
+            [
+                $shipping->getLine1(),
+                $shipping->getLine2(),
+                $shipping->getCity(),
+                $shipping->getState(),
+                $shipping->getZipcode(),
+                $shipping->getCountry(),
+            ]
+        );
     }
 
     public function testZeroIsAValidValueForTheTextFields()
@@ -65,7 +76,7 @@ class ShippingTotalsRequestTest extends TestCase
         ]));
 
         $this->assertTrue($request->isValid());
-        $this->assertSame('0', $request->getShipping()['zipcode']);
+        $this->assertSame('0', $request->getShipping()->getZipcode());
     }
 
     public function testWhitespaceOnlyValuesCountAsMissing()
@@ -99,7 +110,7 @@ class ShippingTotalsRequestTest extends TestCase
         $request = ShippingTotalsRequest::fromPayload($payload);
 
         $this->assertTrue($request->isValid());
-        $this->assertArrayNotHasKey('line2', $request->getShipping());
+        $this->assertNull($request->getShipping()->getLine2());
     }
 
     public function testAnInvalidRequestExposesNothingButItsErrors()

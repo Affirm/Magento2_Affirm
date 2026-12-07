@@ -4,6 +4,7 @@ namespace Astound\Affirm\Test\Unit\Model\Express;
 use Astound\Affirm\Helper\Currency;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\Errors;
+use Astound\Affirm\Model\Express\ShippingAddress;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
@@ -129,9 +130,18 @@ class ShippingTotalsCalculatorTest extends TestCase
         return $quote;
     }
 
-    private function shipping(): array
+    /**
+     * @param array $override Fields to replace in the default address
+     */
+    private function shipping(array $override = []): ShippingAddress
     {
-        return ['line1' => '1 Main', 'city' => 'SF', 'state' => 'CA', 'zipcode' => '94105', 'country' => 'USA'];
+        return ShippingAddress::fromArray($override + [
+            'line1' => '1 Main',
+            'city' => 'SF',
+            'state' => 'CA',
+            'zipcode' => '94105',
+            'country' => 'USA',
+        ]);
     }
 
     public function testNoRatesReturnsShippingMethodUnavailable()
@@ -536,7 +546,7 @@ class ShippingTotalsCalculatorTest extends TestCase
     {
         // Magento's lookup throws for a name or an empty value instead of finding nothing
         $calculator = $this->calculator('US', true, true, null, null, true);
-        $shipping = ['country' => 'United States'] + $this->shipping();
+        $shipping = $this->shipping(['country' => 'United States']);
 
         $calculation = $calculator->calculate($this->quote(), $shipping, 'USD');
 
@@ -601,7 +611,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         $lookups = new \ArrayObject();
         $calculator = $this->calculator('US', true, true, null, $lookups);
 
-        $calculator->calculate($this->quote(), ['country' => ' USA '] + $this->shipping(), 'USD');
+        $calculator->calculate($this->quote(), $this->shipping(['country' => ' USA ']), 'USD');
 
         $this->assertSame(['USA'], $lookups->getArrayCopy());
     }
@@ -611,7 +621,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         $lookups = new \ArrayObject();
         $calculator = $this->calculator('US', true, true, $lookups);
 
-        $calculator->calculate($this->quote(), ['state' => ' CA '] + $this->shipping(), 'USD');
+        $calculator->calculate($this->quote(), $this->shipping(['state' => ' CA ']), 'USD');
 
         $this->assertSame(['CA'], $lookups->getArrayCopy());
     }
