@@ -83,7 +83,7 @@ class CartLayout extends AbstractLayout
     {
         $style = $this->getFieldsetDataValue('cart_style');
         if (!isset(self::STYLE_FILES[$style])) {
-            $style = $this->_config->getValue(self::STYLE_PATH, $this->getScope() ?: 'default', $this->getScopeId());
+            $style = $this->getValueAtThisScope(self::STYLE_PATH);
         }
 
         return self::getDefaultLayout($style);

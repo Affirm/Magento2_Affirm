@@ -240,4 +240,28 @@ class AbstractLayoutTest extends TestCase
 
         $this->assertSame('', $model->getValue());
     }
+
+    public function testCartLayoutReadsTheStyleAtTheWebsiteBeingLoaded(): void
+    {
+        $context = $this->createMock(Context::class);
+        $context->method('getEventDispatcher')->willReturn($this->createMock(ManagerInterface::class));
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->willReturnCallback(
+            fn ($path, $scope = 'default', $scopeId = null) =>
+                $path === CartLayout::STYLE_PATH && $scope === 'websites' && (string)$scopeId === '2'
+                    ? CartLayout::STYLE_BUY_NOW
+                    : CartLayout::STYLE_CHECK_OUT_WITH
+        );
+        $model = new CartLayout(
+            $context,
+            $this->createMock(Registry::class),
+            $scopeConfig,
+            $this->createMock(TypeListInterface::class)
+        );
+        $model->setData('value', '');
+        $model->setData('website', '2');
+        $this->afterLoad($model);
+
+        $this->assertSame(CartLayout::getDefaultLayout(CartLayout::STYLE_BUY_NOW), $model->getValue());
+    }
 }
