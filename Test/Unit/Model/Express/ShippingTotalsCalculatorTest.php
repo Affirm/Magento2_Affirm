@@ -389,6 +389,28 @@ class ShippingTotalsCalculatorTest extends TestCase
         );
     }
 
+    public function testTheFirstCollectionRunsWithoutTheShoppersShippingMethod()
+    {
+        // Cart rules on the shipping method must not be worked out for the method the shopper had selected
+        $quote = $this->quote('US,CA');
+        $address = $quote->getShippingAddress();
+        $address->setShippingMethod('flatrate_flatrate');
+        $address->setCollectShippingRates(false);
+        $seen = new \ArrayObject();
+        $quote->method('collectTotals')->willReturnCallback(
+            function () use ($address, $seen, $quote) {
+                $seen[] = [$address->getShippingMethod(), $address->getCollectShippingRates()];
+                return $quote;
+            }
+        );
+
+        $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertSame(['', true], $seen[0]);
+        // and the shopper's method is back once the calculation is over
+        $this->assertSame('flatrate_flatrate', $address->getShippingMethod());
+    }
+
     public function testUnknownCountryReturnsInvalidAddress()
     {
         $calculation = $this->calculator(null)->calculate($this->quote(), $this->shipping(), 'USD');

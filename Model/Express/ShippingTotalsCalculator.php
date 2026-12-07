@@ -206,6 +206,9 @@ class ShippingTotalsCalculator
      *
      * The totals are collected first: they set the address weight, quantity, subtotal and free-shipping flag that the
      * carriers price on, so free-shipping cart rules, weight-based tables and thresholds see the new address.
+     * They are collected with no shipping method selected and the rates flagged for collection: cart rule conditions
+     * on the shipping method would otherwise decide free shipping and the shipping discount for the shopper's own
+     * method, and the rates of their address would be priced with that. The method is put back by restoreAddress().
      *
      * @param \Magento\Quote\Model\Quote $quote
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address, already filled in
@@ -214,8 +217,10 @@ class ShippingTotalsCalculator
      */
     private function fetchRatesForAddress($quote, $address, $couponCode)
     {
-        $this->collectTotals($quote, $couponCode);
+        $address->setShippingMethod('');
         $address->setCollectShippingRates(true);
+        $this->collectTotals($quote, $couponCode);
+        // Collecting the totals asks the carriers for rates itself; this only does it when that did not happen
         $address->collectShippingRates();
 
         $rates = [];
