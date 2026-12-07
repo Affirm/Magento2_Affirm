@@ -85,7 +85,7 @@ class CheckoutReconcilerTest extends TestCase
         [$quote, $shipping, $billing] = $this->quote();
         $calculator = $this->calculator();
         $calculator->expects($this->once())->method('applyAddress')->with($quote, $this->callback(
-            fn($a) => $a['line1'] === '633 Folsom St' && $a['zipcode'] === '94107' && $a['country'] === 'USA'
+            fn($a) => $a->getLine1() === '633 Folsom St' && $a->getZipcode() === '94107' && $a->getCountry() === 'USA'
         ));
         // setCollectShippingRates() is a magic setter that also lands in setData(), so record every call
         $setData = [];
