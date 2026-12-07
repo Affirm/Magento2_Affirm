@@ -315,13 +315,37 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertEmpty($quote->getCouponCode());
     }
 
+    /**
+     * A quote with the totals collected: real magic getters and setters, only the shipping address is given
+     */
+    private function quoteWithTotals(float $subtotalWithDiscount, float $shippingDiscount): Quote
+    {
+        $address = $this->getMockBuilder(Address::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+        $address->setData(['shipping_discount_amount' => $shippingDiscount]);
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getShippingAddress'])
+            ->getMock();
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->setData(['subtotal' => 806.99, 'subtotal_with_discount' => $subtotalWithDiscount]);
+
+        return $quote;
+    }
+
     public function testSubtotalIsTheAmountAfterDiscounts()
     {
-        // Real magic getters and setters: only the constructor is skipped
-        $quote = $this->getMockBuilder(Quote::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $quote->setData(['subtotal' => 806.99, 'subtotal_with_discount' => 645.59]);
+        $quote = $this->quoteWithTotals(645.59, 0.0);
 
         $this->assertSame(64559, $this->calculator()->getSubtotal($quote, 'USD'));
+    }
+
+    public function testSubtotalDoesNotTakeTheShippingDiscountOffAgain()
+    {
+        // 100 of items less a 10 item discount and a 4 shipping discount: Magento's subtotal with discount is 86, and
+        // the shipping amount of each option is already after the 4, so the subtotal reported is the 90 of the items
+        $quote = $this->quoteWithTotals(86.0, 4.0);
+
+        $this->assertSame(9000, $this->calculator()->getSubtotal($quote, 'USD'));
     }
 
     #[DataProvider('shippingAmounts')]

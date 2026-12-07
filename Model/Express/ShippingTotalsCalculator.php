@@ -178,11 +178,16 @@ class ShippingTotalsCalculator
     }
 
     /**
-     * Item cost after discounts, excluding tax and shipping, in minor units
+     * Item cost after item discounts, excluding tax and shipping, in minor units
      *
      * Affirm checks this against the subtotal it sent with the checkout (metadata.subtotal, also after discounts) and
      * against each option's total, which is built on the discounted amount; the undiscounted subtotal is rejected as a
      * mismatch.
+     *
+     * Magento's subtotal with discount also has the shipping discount taken off (the shipping discount collector adds
+     * it to the discount amount and recomputes the subtotal with it), and each option's shipping amount is already
+     * reduced by that discount (see shippingAmountAfterDiscount()). It is added back here so that subtotal, shipping
+     * and tax add up to the total with a shipping discount too.
      *
      * @param \Magento\Quote\Model\Quote $quote
      * @param string $currency
@@ -190,7 +195,9 @@ class ShippingTotalsCalculator
      */
     public function getSubtotal($quote, $currency)
     {
-        return $this->currencyHelper->toMinorUnits($quote->getSubtotalWithDiscount(), $currency);
+        $shippingDiscount = (float)$quote->getShippingAddress()->getShippingDiscountAmount();
+
+        return $this->currencyHelper->toMinorUnits($quote->getSubtotalWithDiscount() + $shippingDiscount, $currency);
     }
 
     /**
