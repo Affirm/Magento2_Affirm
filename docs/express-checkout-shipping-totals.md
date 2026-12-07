@@ -79,6 +79,12 @@ the checkout it later sends back, and that code is what the order uses as its sh
 excludes tax and shipping and is taken with Affirm's shipping address applied, like each option's `total`;
 `total` is the quote grand total with that option applied.
 
+Affirm also compares `subtotal` with the one the module sent when the checkout was created, which is taken with the
+shopper's own address, and needs each option's `total` to equal `subtotal` + `shipping_amount` + `tax_amount`. A cart
+rule (coupon) that applies only to some countries, regions or zips can make the two subtotals differ, and Affirm then
+rejects the response, so the shopper sees that the order cannot be shipped there. The module cannot satisfy both
+checks for such a rule; it logs a warning with both subtotals when it happens.
+
 ## Error responses
 
 | Status | When | Body |

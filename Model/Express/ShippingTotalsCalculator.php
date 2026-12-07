@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Model\Express;
 
 use Astound\Affirm\Helper\Currency;
+use Astound\Affirm\Logger\Logger;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
 use Magento\Directory\Model\RegionFactory;
@@ -42,12 +43,17 @@ class ShippingTotalsCalculator
     /** @var DirectoryHelper */
     private $directoryHelper;
 
+    /** @var Logger */
+    private $logger;
+
     public function __construct(
         CountryFactory $countryFactory,
         RegionFactory $regionFactory,
         Currency $currencyHelper,
-        DirectoryHelper $directoryHelper
+        DirectoryHelper $directoryHelper,
+        Logger $logger
     ) {
+        $this->logger = $logger;
         $this->countryFactory = $countryFactory;
         $this->regionFactory = $regionFactory;
         $this->directoryHelper = $directoryHelper;
@@ -73,9 +79,35 @@ class ShippingTotalsCalculator
         $original = $this->captureAddress($address);
         $couponCode = $quote->getCouponCode();
         try {
-            return $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
+            $calculation = $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
         } finally {
             $this->restoreAddress($quote, $address, $original, $couponCode);
+        }
+        if (!$calculation->hasErrors()) {
+            $this->warnOfAddressDependentSubtotal($quote, $currency, $calculation->getSubtotal());
+        }
+        return $calculation;
+    }
+
+    /**
+     * Affirm compares the subtotal of the response with the one sent when the checkout was created, which was taken
+     * with the shopper's own address, and also needs each option's total to add up to the response's subtotal, which
+     * is taken with Affirm's address. When a cart rule applies only to some countries, regions or zips the two
+     * differ and Affirm rejects the response, so say why in the log. The quote is back on the shopper's address here.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param string $currency
+     * @param int $subtotal The subtotal returned for Affirm's address, in minor units
+     */
+    private function warnOfAddressDependentSubtotal($quote, $currency, $subtotal)
+    {
+        $shoppersSubtotal = $this->subtotalAfterDiscounts($quote, $currency);
+        if ($shoppersSubtotal !== $subtotal) {
+            $this->logger->warning(
+                'Affirm express shipping-totals: a cart rule gives a different subtotal for the shipping address than '
+                . 'for the shopper\'s own, so Affirm will reject the response as a subtotal mismatch',
+                ['subtotal_for_affirm_address' => $subtotal, 'subtotal_for_shopper_address' => $shoppersSubtotal]
+            );
         }
     }
 

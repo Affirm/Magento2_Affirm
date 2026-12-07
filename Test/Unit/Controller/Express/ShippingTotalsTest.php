@@ -195,7 +195,8 @@ class ShippingTotalsTest extends TestCase
             $countryFactory,
             $regionFactory,
             new Currency(),
-            $this->createMock(DirectoryHelper::class)
+            $this->createMock(DirectoryHelper::class),
+            $this->createMock(Logger::class)
         );
     }
 

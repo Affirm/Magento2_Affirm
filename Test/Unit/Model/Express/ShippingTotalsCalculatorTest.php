@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Helper\Currency;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Directory\Helper\Data as DirectoryHelper;
@@ -25,6 +26,7 @@ class ShippingTotalsCalculatorTest extends TestCase
      * @param \ArrayObject|null $countryLookups Collects the country codes the country is looked up by
      * @param bool $countryLookupThrows Whether the country lookup throws, as Magento's does for a code that is not
      *                                  2 or 3 characters long
+     * @param Logger|null $logger
      */
     private function calculator(
         ?string $countryId = 'US',
@@ -32,7 +34,8 @@ class ShippingTotalsCalculatorTest extends TestCase
         bool $regionRequired = true,
         ?\ArrayObject $stateLookups = null,
         ?\ArrayObject $countryLookups = null,
-        bool $countryLookupThrows = false
+        bool $countryLookupThrows = false,
+        ?Logger $logger = null
     ): ShippingTotalsCalculator {
         $countryLookups = $countryLookups ?? new \ArrayObject();
         $country = new class($countryId, $countryLookups, $countryLookupThrows) extends DataObject {
@@ -86,7 +89,13 @@ class ShippingTotalsCalculatorTest extends TestCase
         $directoryHelper = $this->createMock(DirectoryHelper::class);
         $directoryHelper->method('isRegionRequired')->willReturn($regionRequired);
 
-        return new ShippingTotalsCalculator($countryFactory, $regionFactory, new Currency(), $directoryHelper);
+        return new ShippingTotalsCalculator(
+            $countryFactory,
+            $regionFactory,
+            new Currency(),
+            $directoryHelper,
+            $logger ?? $this->createMock(Logger::class)
+        );
     }
 
     private function quote(
@@ -315,9 +324,11 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertEmpty($quote->getCouponCode());
     }
 
-    public function testSubtotalIsTheAmountAfterDiscountsForAffirmsAddress()
+    /**
+     * A cart rule on the zip: the shopper's own address (empty) gets no discount, Affirm's address does
+     */
+    private function zipRuleQuote(): Quote
     {
-        // A cart rule on the zip: the shopper's own address (empty) gets no discount, Affirm's address does
         $address = $this->getMockBuilder(Address::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
@@ -340,9 +351,35 @@ class ShippingTotalsCalculatorTest extends TestCase
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn([]);
 
-        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+        return $quote;
+    }
+
+    public function testSubtotalIsTheAmountAfterDiscountsForAffirmsAddress()
+    {
+        $calculation = $this->calculator()->calculate($this->zipRuleQuote(), $this->shipping(), 'USD');
 
         $this->assertSame(64559, $calculation->getSubtotal());
+    }
+
+    public function testASubtotalThatDependsOnTheAddressIsLogged()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('warning')->with(
+            $this->stringContains('subtotal mismatch'),
+            ['subtotal_for_affirm_address' => 64559, 'subtotal_for_shopper_address' => 80699]
+        );
+
+        $this->calculator('US', true, true, null, null, false, $logger)
+            ->calculate($this->zipRuleQuote(), $this->shipping(), 'USD');
+    }
+
+    public function testNothingIsLoggedWhenTheSubtotalIsTheSameForBothAddresses()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+
+        $this->calculator('US', true, true, null, null, false, $logger)
+            ->calculate($this->quote(), $this->shipping(), 'USD');
     }
 
     public function testSubtotalDoesNotTakeTheShippingDiscountOffAgain()
