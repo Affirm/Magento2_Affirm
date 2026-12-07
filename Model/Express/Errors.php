@@ -10,6 +10,10 @@ final class Errors
     /** Caller-visible: sent to Affirm as errors[].error_code in a 422 response. */
     const ORDER_NOT_FOUND = 'ORDER_NOT_FOUND';
     const CURRENCY_MISMATCH = 'CURRENCY_MISMATCH';
+    const UNSUPPORTED_SHIPPING_ZONE = 'UNSUPPORTED_SHIPPING_ZONE';
+    const INVALID_SHIPPING_ADDRESS = 'INVALID_SHIPPING_ADDRESS';
+    const INVENTORY_UNAVAILABLE = 'INVENTORY_UNAVAILABLE';
+    const SHIPPING_METHOD_UNAVAILABLE = 'SHIPPING_METHOD_UNAVAILABLE';
 
     /** Reasons a signature is rejected (SignatureValidationResult::getReason()); logged, never sent to the caller. */
     const SIGNATURE_MISSING = 'SIGNATURE_MISSING';
