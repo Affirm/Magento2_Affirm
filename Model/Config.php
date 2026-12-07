@@ -787,11 +787,16 @@ class Config implements ConfigInterface
     /**
      * Get checkout flow type
      *
+     * Lowercased because affirm.js only accepts 'modal', 'popup' or 'redirect' as the widget mode and throws on anything
+     * else (for example the 'Modal' the extension used to ship as its default), which silently breaks the checkout.
+     *
      * @return mixed
      */
     public function getCheckoutFlowType()
     {
-        return $this->getConfigData('checkout_flow_type');
+        $flowType = $this->getConfigData('checkout_flow_type');
+
+        return is_string($flowType) ? strtolower(trim($flowType)) : $flowType;
     }
 
     /**
