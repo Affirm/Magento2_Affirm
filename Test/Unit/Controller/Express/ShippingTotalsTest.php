@@ -31,6 +31,7 @@ use PHPUnit\Framework\TestCase;
 class ShippingTotalsTest extends TestCase
 {
     private const KEY = 'private-key';
+    private const CA_KEY = 'private-key-ca';
 
     /** @var int|null */
     private $status;
@@ -239,7 +240,11 @@ class ShippingTotalsTest extends TestCase
 
         $config = $this->createMock(Config::class);
         $config->method('isExpressCheckoutEnabled')->willReturn($expressEnabled);
+        // The store's own currency is USD; the CAD key is for a request that says CAD
         $config->method('getPrivateApiKey')->willReturn(self::KEY);
+        $config->method('getPrivateApiKeyForCurrency')->willReturnCallback(
+            fn($currency) => $currency === 'CAD' ? self::CA_KEY : self::KEY
+        );
 
         $resolver = $this->createMock(QuoteResolver::class);
         if ($resolverThrows) {
@@ -458,6 +463,66 @@ class ShippingTotalsTest extends TestCase
         ]);
 
         $this->assertUnauthorized();
+    }
+
+    /**
+     * A CAD checkout is signed with the CA key even when the store's own currency, which is all a callback without a
+     * session can see, is USD.
+     */
+    public function testRequestInCadIsCheckedAgainstTheCaKey(): void
+    {
+        $body = json_encode($this->payload(['currency' => 'CAD']));
+        $this->call($body, headers: [
+            'Content-Type' => 'application/json',
+            AffirmSignatureValidator::HEADER => $this->signature($body, key: self::CA_KEY),
+        ]);
+
+        $this->assertSame(200, $this->status);
+    }
+
+    public function testRequestInCadSignedWithTheUsKeyReturns401(): void
+    {
+        $body = json_encode($this->payload(['currency' => 'CAD']));
+        $this->call($body, headers: [
+            'Content-Type' => 'application/json',
+            AffirmSignatureValidator::HEADER => $this->signature($body, key: self::KEY),
+        ]);
+
+        $this->assertUnauthorized();
+    }
+
+    public function testCurrencyIsReadCaseInsensitivelyToPickTheKey(): void
+    {
+        $body = json_encode($this->payload(['currency' => 'cad']));
+        $this->call($body, headers: [
+            'Content-Type' => 'application/json',
+            AffirmSignatureValidator::HEADER => $this->signature($body, key: self::CA_KEY),
+        ]);
+
+        $this->assertSame(200, $this->status);
+    }
+
+    /**
+     * Without a usable currency the store's own key is used, and the request is then rejected as invalid.
+     */
+    #[DataProvider('unusableCurrencies')]
+    public function testBodyWithoutAUsableCurrencyIsCheckedAgainstTheStoresKey($currency): void
+    {
+        $payload = $this->payload();
+        $payload['currency'] = $currency;
+        $body = json_encode($payload);
+        $this->call($body, headers: [
+            'Content-Type' => 'application/json',
+            AffirmSignatureValidator::HEADER => $this->signature($body, key: self::KEY),
+        ]);
+
+        $this->assertSame(422, $this->status);
+        $this->assertSame(Errors::INVALID_REQUEST, $this->body['errors'][0]['error_code']);
+    }
+
+    public static function unusableCurrencies(): array
+    {
+        return ['empty' => [''], 'a number' => [1], 'an array' => [['CAD']], 'null' => [null]];
     }
 
     /**

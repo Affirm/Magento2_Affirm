@@ -81,7 +81,7 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             $signature = $this->signatureValidator->validateRequest(
                 header: (string)$this->request->getHeader(AffirmSignatureValidator::HEADER),
                 rawBody: $rawBody,
-                privateKey: (string)$this->config->getPrivateApiKey()
+                privateKey: $this->getPrivateKey($rawBody)
             );
             if (!$signature->isValid()) {
                 $this->logger->warning(
@@ -140,6 +140,27 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
             // carrier fatal) may well be gone on a retry.
             return $result->setHttpResponseCode(500)->setData(Errors::INTERNAL_SERVER_ERROR_RESPONSE);
         }
+    }
+
+    /**
+     * The private key of the region the request's currency belongs to. There is no shopper session here, so the
+     * store's current currency is only its default, and a CAD checkout on a store that defaults to USD would be
+     * checked against the US key. The currency is read before the signature is checked, but it only picks which of
+     * the configured keys to check against: the signature covers the body, so a changed currency fails it.
+     * Without a usable currency in the body, the key of the store's current currency is used.
+     *
+     * @param string $rawBody
+     * @return string
+     */
+    private function getPrivateKey($rawBody)
+    {
+        $body = json_decode($rawBody, true);
+        $currency = is_array($body) && isset($body['currency']) && is_string($body['currency'])
+            ? strtoupper(trim($body['currency']))
+            : '';
+        return (string)($currency !== ''
+            ? $this->config->getPrivateApiKeyForCurrency($currency)
+            : $this->config->getPrivateApiKey());
     }
 
     /**

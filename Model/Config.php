@@ -314,10 +314,22 @@ class Config implements ConfigInterface
      */
     public function getPrivateApiKey()
     {
+        return $this->getPrivateApiKeyForCurrency($this->storeManager->getStore()->getCurrentCurrencyCode());
+    }
+
+    /**
+     * Return the private api key of the region a currency belongs to (US, or CA for CAD).
+     *
+     * For a request that has no shopper session, such as Affirm's server-to-server callbacks, where the store's
+     * current currency is only its default and says nothing about the checkout.
+     *
+     * @param string $currencyCode
+     * @return mixed
+     */
+    public function getPrivateApiKeyForCurrency($currencyCode)
+    {
         $storeId = $this->getCurrentStoreId();
-        $currentCurrency = $this->storeManager->getStore()
-            ->getCurrentCurrencyCode();
-        $region_suffix = $this->getApiKeyNameByCurrency($currentCurrency);
+        $region_suffix = $this->getApiKeyNameByCurrency($currencyCode);
         return ($this->getMode() == 'sandbox') ?
             $this->getValue(self::KEY_PRIVATE_KEY_SANDBOX . $region_suffix, $storeId) :
             $this->getValue(self::KEY_PRIVATE_KEY_PRODUCTION . $region_suffix, $storeId);
