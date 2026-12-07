@@ -106,9 +106,22 @@ class ShippingTotalsRequestTest extends TestCase
     {
         $request = ShippingTotalsRequest::fromPayload(null);
 
-        $this->assertSame('', $request->getOrderId());
-        $this->assertSame('', $request->getCurrency());
-        $this->assertSame([], $request->getShipping());
+        $this->assertFalse($request->isValid());
+        $this->assertNotEmpty($request->getErrors());
+    }
+
+    #[DataProvider('getters')]
+    public function testTheGettersOfAnInvalidRequestThrow(string $getter)
+    {
+        $request = ShippingTotalsRequest::fromPayload(null);
+
+        $this->expectException(\LogicException::class);
+        $request->$getter();
+    }
+
+    public static function getters(): array
+    {
+        return ['order id' => ['getOrderId'], 'currency' => ['getCurrency'], 'shipping' => ['getShipping']];
     }
 
     public function testFromJsonReadsAValidBody()

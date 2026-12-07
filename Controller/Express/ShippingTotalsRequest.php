@@ -6,7 +6,8 @@ use Astound\Affirm\Model\Express\Errors;
 /**
  * The parsed body of the Shipping & Totals callback: { "order_id", "currency", "shipping": { line1, line2?, city,
  * state, zipcode, country } }. fromJson() and fromPayload() never throw: a bad body gives a request that is not
- * valid and lists every problem found, in the shape Affirm expects ({ error_code, message, fields? }).
+ * valid and lists every problem found, in the shape Affirm expects ({ error_code, message, fields? }). Check
+ * isValid() first: the getters of the request itself throw when it is not valid.
  */
 final class ShippingTotalsRequest
 {
@@ -115,27 +116,45 @@ final class ShippingTotalsRequest
     }
 
     /**
-     * @return string Empty unless the request is valid
+     * @return string
+     * @throws \LogicException When the request is not valid
      */
     public function getOrderId()
     {
+        $this->assertValid();
         return $this->orderId;
     }
 
     /**
-     * @return string Currency exactly as the caller sent it; empty unless the request is valid
+     * @return string Currency exactly as the caller sent it
+     * @throws \LogicException When the request is not valid
      */
     public function getCurrency()
     {
+        $this->assertValid();
         return $this->currency;
     }
 
     /**
-     * @return array Shipping address as sent (line1, line2?, city, state, zipcode, country); empty unless valid
+     * @return array Shipping address as sent (line1, line2?, city, state, zipcode, country)
+     * @throws \LogicException When the request is not valid
      */
     public function getShipping()
     {
+        $this->assertValid();
         return $this->shipping;
+    }
+
+    /**
+     * An invalid request holds no order, currency or address, so reading them is a mistake in the caller.
+     *
+     * @throws \LogicException
+     */
+    private function assertValid()
+    {
+        if ($this->errors) {
+            throw new \LogicException('The request is not valid: check isValid() before reading it');
+        }
     }
 
     /**
