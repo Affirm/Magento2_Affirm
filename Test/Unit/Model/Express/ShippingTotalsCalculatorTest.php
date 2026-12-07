@@ -7,6 +7,7 @@ use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
 use Magento\Framework\DataObject;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Directory\Model\RegionFactory;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Address;
@@ -22,27 +23,35 @@ class ShippingTotalsCalculatorTest extends TestCase
      * @param bool $regionRequired Whether Magento requires a region for that country
      * @param \ArrayObject|null $stateLookups Collects the state strings the region is looked up by
      * @param \ArrayObject|null $countryLookups Collects the country codes the country is looked up by
+     * @param bool $countryLookupThrows Whether the country lookup throws, as Magento's does for a code that is not
+     *                                  2 or 3 characters long
      */
     private function calculator(
         ?string $countryId = 'US',
         bool $regionKnown = true,
         bool $regionRequired = true,
         ?\ArrayObject $stateLookups = null,
-        ?\ArrayObject $countryLookups = null
+        ?\ArrayObject $countryLookups = null,
+        bool $countryLookupThrows = false
     ): ShippingTotalsCalculator {
         $countryLookups = $countryLookups ?? new \ArrayObject();
-        $country = new class($countryId, $countryLookups) extends DataObject {
+        $country = new class($countryId, $countryLookups, $countryLookupThrows) extends DataObject {
             private $lookups;
+            private $throws;
 
-            public function __construct($id, \ArrayObject $lookups)
+            public function __construct($id, \ArrayObject $lookups, $throws)
             {
                 parent::__construct(['country_id' => $id]);
                 $this->lookups = $lookups;
+                $this->throws = $throws;
             }
 
             public function loadByCode($code)
             {
                 $this->lookups[] = $code;
+                if ($this->throws) {
+                    throw new LocalizedException(__('Invalid country code: %1', $code));
+                }
                 return $this;
             }
         };
@@ -359,6 +368,25 @@ class ShippingTotalsCalculatorTest extends TestCase
     public function testUnknownCountryReturnsInvalidAddress()
     {
         $calculation = $this->calculator(null)->calculate($this->quote(), $this->shipping(), 'USD');
+
+        $this->assertTrue($calculation->hasErrors());
+        $this->assertSame(
+            [
+                'error_code' => Errors::INVALID_SHIPPING_ADDRESS,
+                'message' => 'Unknown country',
+                'fields' => ['shipping.country'],
+            ],
+            $calculation->getError()
+        );
+    }
+
+    public function testCountryCodeMagentoCannotLookUpReturnsInvalidAddress()
+    {
+        // Magento's lookup throws for a name or an empty value instead of finding nothing
+        $calculator = $this->calculator('US', true, true, null, null, true);
+        $shipping = ['country' => 'United States'] + $this->shipping();
+
+        $calculation = $calculator->calculate($this->quote(), $shipping, 'USD');
 
         $this->assertTrue($calculation->hasErrors());
         $this->assertSame(

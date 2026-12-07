@@ -5,6 +5,7 @@ use Astound\Affirm\Helper\Currency;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
 use Magento\Directory\Model\RegionFactory;
+use Magento\Framework\Exception\LocalizedException;
 
 /**
  * Computes shipping options and per-option totals for a quote and an Affirm shipping address.
@@ -354,8 +355,14 @@ class ShippingTotalsCalculator
      */
     private function resolveCountry($quote, array $shipping)
     {
-        $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping['country']));
-        $countryId = $country->getCountryId();
+        // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
+        // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
+        try {
+            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping['country']));
+            $countryId = $country->getCountryId();
+        } catch (LocalizedException $e) {
+            $countryId = null;
+        }
         if (!$countryId) {
             return CountryResolution::failed(
                 Errors::INVALID_SHIPPING_ADDRESS,
