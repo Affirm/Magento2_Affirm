@@ -96,7 +96,7 @@ class ShippingTotalsTest extends TestCase
 
             public function __construct($rates)
             {
-                parent::__construct(['shipping_amount' => 5.0, 'tax_amount' => 1.64]);
+                parent::__construct(['base_shipping_amount' => 5.0, 'base_tax_amount' => 1.64]);
                 $this->rates = $rates;
             }
 
@@ -144,12 +144,12 @@ class ShippingTotalsTest extends TestCase
                 return $this;
             }
 
-            public function getGrandTotal()
+            public function getBaseGrandTotal()
             {
                 return 28.64;
             }
 
-            public function getSubtotalWithDiscount()
+            public function getBaseSubtotalWithDiscount()
             {
                 return 22.0;
             }
