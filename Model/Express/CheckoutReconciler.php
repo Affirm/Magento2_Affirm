@@ -191,7 +191,7 @@ class CheckoutReconciler
      */
     private function applyShipping($quote, array $shipping, array $addressFields, array $checkout)
     {
-        $addressFailure = $this->calculator->applyAddress($quote, $addressFields);
+        $addressFailure = $this->calculator->applyAddress($quote, ShippingAddress::fromArray($addressFields));
         if ($addressFailure !== null) {
             throw new LocalizedException(
                 __('The shipping address from Affirm cannot be used: %1', $addressFailure->getError()['message'])
