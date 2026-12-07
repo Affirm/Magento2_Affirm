@@ -167,4 +167,29 @@ class AbstractLayoutTest extends TestCase
 
         $this->assertSame('', $model->getValue());
     }
+
+    public function testMinicartLayoutReadsTheStyleAtTheWebsiteBeingLoaded(): void
+    {
+        // The admin form sets the website but no scope when it loads a field
+        $context = $this->createMock(Context::class);
+        $context->method('getEventDispatcher')->willReturn($this->createMock(ManagerInterface::class));
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->willReturnCallback(
+            fn ($path, $scope = 'default', $scopeId = null) =>
+                $path === MinicartLayout::STYLE_PATH && $scope === 'websites' && (string)$scopeId === '2'
+                    ? MinicartLayout::STYLE_BUY_NOW
+                    : MinicartLayout::STYLE_OR_CONTINUE_WITH
+        );
+        $model = new MinicartLayout(
+            $context,
+            $this->createMock(Registry::class),
+            $scopeConfig,
+            $this->createMock(TypeListInterface::class)
+        );
+        $model->setData('value', '');
+        $model->setData('website', '2');
+        $this->afterLoad($model);
+
+        $this->assertSame(MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_BUY_NOW), $model->getValue());
+    }
 }
