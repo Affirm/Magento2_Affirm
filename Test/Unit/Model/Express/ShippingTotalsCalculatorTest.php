@@ -321,13 +321,13 @@ class ShippingTotalsCalculatorTest extends TestCase
     private function quoteWithTotals(float $subtotalWithDiscount, float $shippingDiscount): Quote
     {
         $address = $this->getMockBuilder(Address::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $address->setData(['shipping_discount_amount' => $shippingDiscount]);
+        $address->setData(['base_shipping_discount_amount' => $shippingDiscount]);
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['getShippingAddress'])
             ->getMock();
         $quote->method('getShippingAddress')->willReturn($address);
-        $quote->setData(['subtotal' => 806.99, 'subtotal_with_discount' => $subtotalWithDiscount]);
+        $quote->setData(['subtotal' => 806.99, 'base_subtotal_with_discount' => $subtotalWithDiscount]);
 
         return $quote;
     }
@@ -348,6 +348,48 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertSame(9000, $this->calculator()->getSubtotal($quote, 'USD'));
     }
 
+    public function testAmountsAreInTheBaseCurrencyWhenTheQuoteCurrencyIsAnother()
+    {
+        // Base USD, quote CAD at 1.35: the checkout init sends base amounts, and Affirm compares the subtotal of the
+        // response with the one it was sent, so the response must be in base too
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $address->addData([
+            'base_shipping_amount' => 10.0,
+            'shipping_amount' => 13.5,
+            'base_tax_amount' => 5.0,
+            'tax_amount' => 6.75,
+        ]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->getMock();
+        $quote->method('collectTotals')->willReturn($quote);
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
+        $quote->setData([
+            'base_subtotal_with_discount' => 100.0,
+            'subtotal_with_discount' => 135.0,
+            'base_grand_total' => 115.0,
+            'grand_total' => 155.25,
+        ]);
+
+        $calculator = $this->calculator();
+        $calculation = $calculator->calculate($quote, $this->shipping(), 'CAD');
+
+        $option = $calculation->getOptions()[0];
+        $this->assertSame(10000, $calculator->getSubtotal($quote, 'CAD'));
+        $this->assertSame([1000, 500, 11500], [$option['shipping_amount'], $option['tax_amount'], $option['total']]);
+    }
+
     #[DataProvider('shippingAmounts')]
     public function testShippingAmountIsTheAmountAfterShippingDiscounts(
         float $shippingAmount,
@@ -357,8 +399,8 @@ class ShippingTotalsCalculatorTest extends TestCase
         $rate = new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']);
         $quote = $this->quote('US,CA', [$rate]);
         $quote->getShippingAddress()->addData([
-            'shipping_amount' => $shippingAmount,
-            'shipping_discount_amount' => $shippingDiscount,
+            'base_shipping_amount' => $shippingAmount,
+            'base_shipping_discount_amount' => $shippingDiscount,
         ]);
 
         $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');

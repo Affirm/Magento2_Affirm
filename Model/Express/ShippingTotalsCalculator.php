@@ -10,6 +10,10 @@ use Magento\Framework\Exception\LocalizedException;
 /**
  * Computes shipping options and per-option totals for a quote and an Affirm shipping address.
  *
+ * Amounts are in the store's base currency, like everything the checkout init sends to Affirm (items, discounts and
+ * metadata.subtotal come from the base amounts of the quote): Affirm compares the subtotal of the response with the
+ * one it was sent, so they have to be in the same currency when the base and the quote currency differ.
+ *
  * The quote is only mutated in memory and is NEVER saved: the shopper's persisted quote is unchanged. The shipping
  * address it works on is put back as it was before the calculation returns.
  */
@@ -195,9 +199,12 @@ class ShippingTotalsCalculator
      */
     public function getSubtotal($quote, $currency)
     {
-        $shippingDiscount = (float)$quote->getShippingAddress()->getShippingDiscountAmount();
+        $shippingDiscount = (float)$quote->getShippingAddress()->getBaseShippingDiscountAmount();
 
-        return $this->currencyHelper->toMinorUnits($quote->getSubtotalWithDiscount() + $shippingDiscount, $currency);
+        return $this->currencyHelper->toMinorUnits(
+            $quote->getBaseSubtotalWithDiscount() + $shippingDiscount,
+            $currency
+        );
     }
 
     /**
@@ -258,8 +265,8 @@ class ShippingTotalsCalculator
                 $this->shippingAmountAfterDiscount($address),
                 $currency
             ),
-            'tax_amount' => $this->currencyHelper->toMinorUnits($address->getTaxAmount(), $currency),
-            'total' => $this->currencyHelper->toMinorUnits($quote->getGrandTotal(), $currency),
+            'tax_amount' => $this->currencyHelper->toMinorUnits($address->getBaseTaxAmount(), $currency),
+            'total' => $this->currencyHelper->toMinorUnits($quote->getBaseGrandTotal(), $currency),
         ];
     }
 
@@ -269,11 +276,14 @@ class ShippingTotalsCalculator
      * discount, so the two have to be combined for the option to add up.
      *
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address, totals collected
-     * @return float In the quote's currency, never below zero
+     * @return float In the store's base currency, never below zero
      */
     private function shippingAmountAfterDiscount($address)
     {
-        return max(0.0, (float)$address->getShippingAmount() - (float)$address->getShippingDiscountAmount());
+        return max(
+            0.0,
+            (float)$address->getBaseShippingAmount() - (float)$address->getBaseShippingDiscountAmount()
+        );
     }
 
     /**
