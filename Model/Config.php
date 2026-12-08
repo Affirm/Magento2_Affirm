@@ -856,11 +856,13 @@ class Config implements ConfigInterface
      */
     public function isExpressCheckoutMinicartActive()
     {
-        return $this->isExpressCheckoutActive() && (bool)$this->scopeConfig->getValue(
+        // Its own setting first: the callback URL check logs a warning, which a page that has no
+        // minicart button should not trigger
+        return (bool)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart',
             ScopeInterface::SCOPE_WEBSITE,
             $this->getExpressWebsiteId()
-        );
+        ) && $this->isExpressCheckoutActive();
     }
 
     /**

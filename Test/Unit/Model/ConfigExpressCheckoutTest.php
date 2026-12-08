@@ -262,4 +262,31 @@ class ConfigExpressCheckoutTest extends TestCase
 
         $this->assertFalse($config->isExpressCheckoutMinicartActive());
     }
+
+    public function testMinicartOffDoesNotWarnAboutAnInvalidCallbackUrl(): void
+    {
+        // Every page with the minicart asks; with the button off it must not log "enabled but hidden"
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '0',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartOnWarnsAboutAnInvalidCallbackUrl(): void
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('warning');
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
 }
