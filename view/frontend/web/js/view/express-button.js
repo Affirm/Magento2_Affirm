@@ -1,7 +1,7 @@
 /**
  * Affirm Express Checkout button shown in the minicart and on the cart page under "Go to Checkout".
  * Runs outside the checkout page, so it does not use the checkout quote model or
- * window.checkoutConfig; config comes from window.checkout.affirmExpress.
+ * window.checkoutConfig; config comes from the cart page (cart button) or window.checkout.affirmExpress (minicart).
  */
 define([
     'uiComponent',
@@ -14,21 +14,23 @@ define([
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
-    /**
-     * Read on each use rather than when the module loads, so the order the minicart config is set in cannot
-     * leave it undefined.
-     *
-     * @return {Object|undefined}
-     */
-    function getExpressConfig() {
-        return (window.checkout || {}).affirmExpress;
-    }
-
     return Component.extend({
         defaults: {
             template: 'Astound_Affirm/minicart/express-button',
             // 'minicart' or 'cart': which "Enable button in ..." setting controls this instance
-            location: 'minicart'
+            location: 'minicart',
+            // The button's config. The cart page gives it here; the minicart's comes from window.checkout.affirmExpress
+            expressConfig: null
+        },
+
+        /**
+         * Read on each use rather than when the module loads, so the order the minicart config is set in cannot
+         * leave it undefined.
+         *
+         * @return {Object|undefined}
+         */
+        getExpressConfig: function () {
+            return this.expressConfig || (window.checkout || {}).affirmExpress;
         },
 
         /**
@@ -41,7 +43,7 @@ define([
             var expressConfig;
 
             this._super();
-            expressConfig = getExpressConfig();
+            expressConfig = this.getExpressConfig();
             if (expressConfig && expressConfig.promo) {
                 this.loadSdk(expressConfig);
                 customerData.get('cart').subscribe(this.refreshPromo.bind(this));
@@ -98,7 +100,7 @@ define([
          * @return {String}
          */
         getLayout: function () {
-            var expressConfig = getExpressConfig();
+            var expressConfig = this.getExpressConfig();
 
             if (!expressConfig) {
                 return '';
@@ -114,7 +116,7 @@ define([
          */
         isVisible: function () {
             var cart = customerData.get('cart')();
-            var expressConfig = getExpressConfig();
+            var expressConfig = this.getExpressConfig();
 
             return !!expressConfig && !!expressConfig[this.location + 'Active'] && !!cart.summary_count && !!cart.possible_onepage_checkout;
         },
@@ -124,7 +126,7 @@ define([
          */
         startExpressCheckout: function () {
             var self = this;
-            var expressConfig = getExpressConfig();
+            var expressConfig = this.getExpressConfig();
 
             $('body').trigger('processStart');
             storage.post(
@@ -153,7 +155,7 @@ define([
          * @param {Object} result initCheckout response
          */
         openAffirm: function (result) {
-            var expressConfig = getExpressConfig();
+            var expressConfig = this.getExpressConfig();
             var checkout;
 
             if (!result.express_checkout || !result.order_increment_id || !result.items) {

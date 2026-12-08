@@ -875,7 +875,8 @@ class Config implements ConfigInterface
     {
         return (bool)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/enable_express_checkout_cart',
-            ScopeInterface::SCOPE_WEBSITE
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
         ) && $this->isExpressCheckoutActive();
     }
 

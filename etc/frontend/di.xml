@@ -33,8 +33,8 @@
         <plugin name="affirm_aslowas_cart" type="\Astound\Affirm\Model\Plugin\MiniCart\AsLowAs\ConfigPlugin" />
         <plugin name="affirm_express_cart" type="\Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin" />
     </type>
-    <!-- ConfigProvider (and the checkout session it needs) is only built when the minicart button is active -->
-    <type name="Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin">
+    <!-- ConfigProvider (and the checkout session it needs) is only built when the minicart or cart button is active -->
+    <type name="Astound\Affirm\Model\Express\ButtonConfig">
         <arguments>
             <argument name="configProvider" xsi:type="object">Astound\Affirm\Model\Ui\ConfigProvider\Proxy</argument>
         </arguments>
