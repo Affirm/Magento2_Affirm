@@ -14,6 +14,9 @@ define([
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
+    // The promo refresh is page-wide, so the minicart and cart buttons together subscribe to cart changes once
+    var promoSubscribed = false;
+
     return Component.extend({
         defaults: {
             template: 'Astound_Affirm/minicart/express-button',
@@ -46,7 +49,10 @@ define([
             expressConfig = this.getExpressConfig();
             if (expressConfig && expressConfig.promo) {
                 this.loadSdk(expressConfig);
-                customerData.get('cart').subscribe(this.refreshPromo.bind(this));
+                if (!promoSubscribed) {
+                    promoSubscribed = true;
+                    customerData.get('cart').subscribe(this.refreshPromo.bind(this));
+                }
                 this.refreshPromo();
             }
 
