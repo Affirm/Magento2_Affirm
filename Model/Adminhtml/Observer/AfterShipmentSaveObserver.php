@@ -194,16 +194,14 @@ class AfterShipmentSaveObserver implements ObserverInterface
      */
     public function getApiUrl($additionalPath)
     {
-        $override = trim((string)$this->scopeConfig->getValue(
-            'payment/affirm_gateway/' . \Astound\Affirm\Model\Config::KEY_API_URL_OVERRIDE,
-            ScopeInterface::SCOPE_STORE,
-            $this->getStoreId()
-        ));
-        $gateway = $override !== ''
-            ? $override
-            : ($this->getIsSandboxMode()
-                ? \Astound\Affirm\Model\Config::API_URL_SANDBOX
-                : \Astound\Affirm\Model\Config::API_URL_PRODUCTION);
+        $gateway = \Astound\Affirm\Model\Config::resolveApiUrl(
+            $this->getIsSandboxMode() ? 'sandbox' : 'production',
+            $this->scopeConfig->getValue(
+                'payment/affirm_gateway/' . \Astound\Affirm\Model\Config::KEY_API_URL_OVERRIDE,
+                ScopeInterface::SCOPE_STORE,
+                $this->getStoreId()
+            )
+        );
 
         return trim($gateway, '/') . sprintf('%s%s', self::API_TRANSACTIONS_PATH, $additionalPath);
     }
