@@ -166,6 +166,30 @@
     margin-right: 6px;
 }
 
+/*
+ * Cart page button, as in the Figma "Express Button": 16px semi-bold label, a 21px logo and 4px between the two.
+ * The minicart keeps its larger label and logo, which follow its own design.
+ */
+.affirm-express-checkout-cart .affirm-express-checkout-button {
+    gap: 4px;
+}
+
+.affirm-express-checkout-cart .affirm-express-checkout-text {
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+
+.affirm-express-checkout-cart .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-button img {
+    height: 21px;
+}
+
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-text,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-text {
+    margin-right: 4px;
+}
+
 /* Three classes: Luma's ".block p:last-child { margin: 0 }" would otherwise remove the gap under the button */
 .affirm-express-checkout.affirm-express-checkout-minicart .affirm-express-checkout-promo,
 .affirm-express-checkout.affirm-express-checkout-cart .affirm-express-checkout-promo {
