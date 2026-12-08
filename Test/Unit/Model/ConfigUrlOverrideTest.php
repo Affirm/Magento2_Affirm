@@ -131,4 +131,33 @@ class ConfigUrlOverrideTest extends TestCase
         $this->assertSame(Config::API_URL_SANDBOX, Config::resolveApiUrl('sandbox', null));
         $this->assertSame(Config::JS_URL_SANDBOX, Config::resolveScript('sandbox', false));
     }
+
+    public static function nonProductionModes(): array
+    {
+        return ['sandbox' => ['sandbox'], 'stage' => ['stage'], 'stage live' => ['stage_live']];
+    }
+
+    #[DataProvider('nonProductionModes')]
+    public function testOverridesAreUsedInEveryModeButProduction(string $mode): void
+    {
+        $config = $this->config([
+            self::MODE_PATH => $mode,
+            self::API_PATH => 'https://api.thor.example.com/',
+            self::JS_PATH => 'https://cdn.thor.example.com/js/v2/affirm.js',
+        ]);
+
+        $this->assertSame('https://api.thor.example.com', $config->getApiUrl());
+        $this->assertSame('https://cdn.thor.example.com/js/v2/affirm.js', $config->getScript());
+    }
+
+    public function testStageModesKeepTheirOwnHostsWithoutAnOverride(): void
+    {
+        $stage = $this->config([self::MODE_PATH => 'stage']);
+        $stageLive = $this->config([self::MODE_PATH => 'stage_live']);
+
+        $this->assertSame(Config::API_URL_STAGE, $stage->getApiUrl());
+        $this->assertSame(Config::JS_URL_STAGE, $stage->getScript());
+        $this->assertSame(Config::API_URL_STAGE_LIVE, $stageLive->getApiUrl());
+        $this->assertSame(Config::JS_URL_STAGE_LIVE, $stageLive->getScript());
+    }
 }
