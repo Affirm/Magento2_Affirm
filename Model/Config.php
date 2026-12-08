@@ -873,10 +873,10 @@ class Config implements ConfigInterface
      */
     public function isExpressCheckoutCartActive()
     {
-        return $this->isExpressCheckoutActive() && (bool)$this->scopeConfig->getValue(
+        return (bool)$this->scopeConfig->getValue(
             'payment/affirm_gateway/express_checkout/enable_express_checkout_cart',
             ScopeInterface::SCOPE_WEBSITE
-        );
+        ) && $this->isExpressCheckoutActive();
     }
 
     /**
