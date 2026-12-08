@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Locale\Resolver;
@@ -17,6 +18,9 @@ class ConfigExpressCheckoutTest extends TestCase
 {
     private const ENABLE_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout';
     private const URL_PATH = 'payment/affirm_gateway/express_checkout/shipping_and_total_callback_url';
+    private const MINICART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart';
+    private const LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/minicart_layout';
+    private const STYLE_PATH = 'payment/affirm_gateway/express_checkout/minicart_style';
     private const WEBSITE_ID = 3;
 
     /**
@@ -147,5 +151,142 @@ class ConfigExpressCheckoutTest extends TestCase
             self::ENABLE_PATH => '1',
             self::URL_PATH => 'https://callbacks.example.com/path',
         ], $logger)->isExpressCheckoutActive());
+    }
+
+    #[DataProvider('blankLayouts')]
+    public function testBlankMinicartLayoutFallsBackToTheDefault(?string $stored): void
+    {
+        $config = $this->config([self::LAYOUT_PATH => $stored]);
+
+        $this->assertSame(MinicartLayout::getDefaultLayout(), $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public static function blankLayouts(): array
+    {
+        return [
+            'not set' => [null],
+            'empty' => [''],
+            'spaces' => ['   '],
+            'newlines and tabs' => ["\n\t \n"],
+        ];
+    }
+
+    #[DataProvider('minicartStyles')]
+    public function testBlankMinicartLayoutFollowsTheSelectedStyle(string $style, string $file): void
+    {
+        $config = $this->config([self::STYLE_PATH => $style]);
+
+        $this->assertSame(
+            rtrim((string)file_get_contents(dirname(__DIR__, 3) . '/etc/express_checkout/' . $file)),
+            $config->getExpressCheckoutMinicartLayout()
+        );
+    }
+
+    public static function minicartStyles(): array
+    {
+        return [
+            'or continue with' => [MinicartLayout::STYLE_OR_CONTINUE_WITH, 'minicart_layout.html'],
+            'as low as' => [MinicartLayout::STYLE_AS_LOW_AS, 'minicart_layout_as_low_as.html'],
+            'buy now' => [MinicartLayout::STYLE_BUY_NOW, 'minicart_layout_buy_now.html'],
+        ];
+    }
+
+    public function testEachStyleHasItsOwnMarkup(): void
+    {
+        $layouts = array_map([MinicartLayout::class, 'getDefaultLayout'], array_keys(MinicartLayout::STYLE_FILES));
+
+        $this->assertCount(3, array_unique($layouts));
+    }
+
+    #[DataProvider('unknownStyles')]
+    public function testUnknownMinicartStyleGivesTheFirstStyle(?string $stored): void
+    {
+        $config = $this->config([self::STYLE_PATH => $stored]);
+
+        $this->assertSame(MinicartLayout::STYLE_OR_CONTINUE_WITH, $config->getExpressCheckoutMinicartStyle());
+        $this->assertSame(MinicartLayout::getDefaultLayout(), $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public static function unknownStyles(): array
+    {
+        return ['not set' => [null], 'empty' => [''], 'removed style' => ['sparkles']];
+    }
+
+    public function testConfiguredMinicartLayoutWinsOverTheSelectedStyle(): void
+    {
+        $config = $this->config([
+            self::LAYOUT_PATH => '<div>mine</div>',
+            self::STYLE_PATH => MinicartLayout::STYLE_BUY_NOW,
+        ]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public function testConfiguredMinicartLayoutIsReturnedTrimmed(): void
+    {
+        $config = $this->config([self::LAYOUT_PATH => "  <div>mine</div>\n"]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutMinicartLayout());
+    }
+
+    public function testMinicartActiveWhenExpressIsActiveAndTheMinicartIsEnabled(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ]);
+
+        $this->assertTrue($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartNotActiveWhenItsOwnSettingIsOff(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::MINICART_PATH => '0',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartNotActiveWhenExpressIsNotActive(): void
+    {
+        // The minicart setting alone is not enough: without a usable callback URL there is nothing to call
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartOffDoesNotWarnAboutAnInvalidCallbackUrl(): void
+    {
+        // Every page with the minicart asks; with the button off it must not log "enabled but hidden"
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '0',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testMinicartOnWarnsAboutAnInvalidCallbackUrl(): void
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('warning');
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::MINICART_PATH => '1',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutMinicartActive());
     }
 }

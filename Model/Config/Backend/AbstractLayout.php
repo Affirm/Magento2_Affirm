@@ -35,7 +35,9 @@
 
 namespace Astound\Affirm\Model\Config\Backend;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Value;
+use Magento\Store\Model\ScopeInterface;
 
 /**
  * Base for Affirm Express Checkout button layout settings. The default markup lives in its own file under
@@ -65,6 +67,38 @@ abstract class AbstractLayout extends Value
     }
 
     /**
+     * The default markup for the scope being loaded or saved. A layout setting whose default depends on another
+     * setting overrides this.
+     *
+     * @return string
+     */
+    protected function getDefaultLayoutForScope()
+    {
+        return static::getDefaultLayout();
+    }
+
+    /**
+     * The value of another setting at the scope this one is being loaded or saved at. The admin form sets only the
+     * path, value, website and store before loading a field, so with no scope given the website is used when there
+     * is one; otherwise the setting is read at default scope.
+     *
+     * @param string $path
+     * @return mixed
+     */
+    protected function getValueAtThisScope($path)
+    {
+        $scope = $this->getScope();
+        $scopeId = $this->getScopeId();
+        if (!$scope) {
+            $website = $this->getWebsite();
+            $scope = $website ? ScopeInterface::SCOPE_WEBSITES : ScopeConfigInterface::SCOPE_TYPE_DEFAULT;
+            $scopeId = $website ?: null;
+        }
+
+        return $this->_config->getValue($path, $scope, $scopeId);
+    }
+
+    /**
      * Show the default layout in the admin when nothing is stored.
      *
      * @return $this
@@ -72,7 +106,7 @@ abstract class AbstractLayout extends Value
     protected function _afterLoad()
     {
         if (trim((string)$this->getValue()) === '') {
-            $this->setValue(static::getDefaultLayout());
+            $this->setValue($this->getDefaultLayoutForScope());
         }
 
         return parent::_afterLoad();
@@ -88,7 +122,7 @@ abstract class AbstractLayout extends Value
     public function beforeSave()
     {
         $value = trim((string)$this->getValue());
-        if ($value === '' || $this->normalize($value) === $this->normalize(static::getDefaultLayout())) {
+        if ($value === '' || $this->normalize($value) === $this->normalize($this->getDefaultLayoutForScope())) {
             $this->setValue('');
         }
 
