@@ -20,16 +20,14 @@ class ConfigPluginTest extends TestCase
         bool $cartActive = false,
         ?\Throwable $providerFailure = null,
         ?Logger $logger = null,
-        string $style = MinicartLayout::STYLE_OR_CONTINUE_WITH,
-        string $cartStyle = CartLayout::STYLE_CHECK_OUT_WITH
+        string $layout = '<div>layout</div>',
+        string $cartLayout = '<div>cart layout</div>'
     ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
         $affirmConfig->method('isExpressCheckoutCartActive')->willReturn($cartActive);
-        $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
-        $affirmConfig->method('getExpressCheckoutMinicartStyle')->willReturn($style);
-        $affirmConfig->method('getExpressCheckoutCartStyle')->willReturn($cartStyle);
-        $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn('<div>cart layout</div>');
+        $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn($layout);
+        $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn($cartLayout);
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
             $provider->method('getConfig')->willThrowException($providerFailure);
@@ -106,21 +104,56 @@ class ConfigPluginTest extends TestCase
         $this->assertSame(['checkoutUrl' => '/checkout'], $result);
     }
 
-    public function testOnlyTheAsLowAsStyleAsksForThePromoMessage()
+    public function testTheDefaultAsLowAsMarkupAsksForThePromoMessage()
     {
         $default = $this->applyPlugin(true, []);
-        $asLowAs = $this->applyPlugin(true, [], false, null, null, MinicartLayout::STYLE_AS_LOW_AS);
+        $asLowAs = $this->applyPlugin(
+            true,
+            [],
+            false,
+            null,
+            null,
+            MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS)
+        );
 
         $this->assertFalse($default['affirmExpress']['promo']);
         $this->assertTrue($asLowAs['affirmExpress']['promo']);
     }
 
-    public function testTheCartAsLowAsStyleAsksForThePromoMessageWhenTheCartButtonIsOn()
+    public function testCustomMarkupWithThePromoMessageAsksForItWhateverTheStyle()
     {
-        $on = $this->applyPlugin(false, [], true, null, null, MinicartLayout::STYLE_OR_CONTINUE_WITH, CartLayout::STYLE_AS_LOW_AS);
-        $off = $this->applyPlugin(true, [], false, null, null, MinicartLayout::STYLE_OR_CONTINUE_WITH, CartLayout::STYLE_AS_LOW_AS);
+        $custom = $this->applyPlugin(true, [], false, null, null, '<p class="Affirm-As-Low-As"></p>');
+
+        $this->assertTrue($custom['affirmExpress']['promo']);
+    }
+
+    public function testCustomMarkupWithoutThePromoMessageDoesNotAskForIt()
+    {
+        $markup = str_replace(
+            'affirm-as-low-as',
+            'my-message',
+            MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS)
+        );
+        $custom = $this->applyPlugin(true, [], false, null, null, $markup);
+
+        $this->assertFalse($custom['affirmExpress']['promo']);
+    }
+
+    public function testTheCartMarkupAsksForThePromoMessageWhenTheCartButtonIsOn()
+    {
+        $cartLayout = CartLayout::getDefaultLayout(CartLayout::STYLE_AS_LOW_AS);
+        $on = $this->applyPlugin(false, [], true, null, null, '<div>layout</div>', $cartLayout);
+        $off = $this->applyPlugin(true, [], false, null, null, '<div>layout</div>', $cartLayout);
 
         $this->assertTrue($on['affirmExpress']['promo']);
         $this->assertFalse($off['affirmExpress']['promo']);
+    }
+
+    public function testTheMinicartMarkupDoesNotAskForThePromoMessageWhenTheMinicartButtonIsOff()
+    {
+        $layout = MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS);
+        $result = $this->applyPlugin(false, [], true, null, null, $layout);
+
+        $this->assertFalse($result['affirmExpress']['promo']);
     }
 }
