@@ -15,8 +15,8 @@ class CartButtonStyle implements OptionSourceInterface
     public function toOptionArray()
     {
         return [
+            ['value' => CartLayout::STYLE_CHECK_OUT_WITH, 'label' => __('Default')],
             ['value' => CartLayout::STYLE_AS_LOW_AS, 'label' => __('Affirm with "As low as" message')],
-            ['value' => CartLayout::STYLE_CHECK_OUT_WITH, 'label' => __('Check out with Affirm')],
             ['value' => CartLayout::STYLE_BUY_NOW, 'label' => __('Buy now with Affirm')],
         ];
     }

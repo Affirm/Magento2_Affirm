@@ -11,8 +11,8 @@ use Magento\Backend\Block\Template\Context;
 class CartButtonStyle extends AbstractButtonStyle
 {
     const PREVIEWS = [
-        CartLayout::STYLE_AS_LOW_AS => 'Astound_Affirm::images/cart-style-as-low-as.svg',
         CartLayout::STYLE_CHECK_OUT_WITH => 'Astound_Affirm::images/cart-style-check-out-with.svg',
+        CartLayout::STYLE_AS_LOW_AS => 'Astound_Affirm::images/cart-style-as-low-as.svg',
         CartLayout::STYLE_BUY_NOW => 'Astound_Affirm::images/cart-style-buy-now.svg',
     ];
 
