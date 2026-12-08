@@ -18,12 +18,11 @@ class ConfigPluginTest extends TestCase
         array $result,
         ?\Throwable $providerFailure = null,
         ?Logger $logger = null,
-        string $style = MinicartLayout::STYLE_OR_CONTINUE_WITH
+        string $layout = '<div>layout</div>'
     ): array {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn($active);
-        $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div>layout</div>');
-        $affirmConfig->method('getExpressCheckoutMinicartStyle')->willReturn($style);
+        $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn($layout);
         $provider = $this->createMock(ConfigProvider::class);
         if ($providerFailure) {
             $provider->method('getConfig')->willThrowException($providerFailure);
@@ -91,12 +90,38 @@ class ConfigPluginTest extends TestCase
         $this->assertSame(['checkoutUrl' => '/checkout'], $result);
     }
 
-    public function testOnlyTheAsLowAsStyleAsksForThePromoMessage()
+    public function testTheDefaultAsLowAsMarkupAsksForThePromoMessage()
     {
         $default = $this->applyPlugin(true, []);
-        $asLowAs = $this->applyPlugin(true, [], null, null, MinicartLayout::STYLE_AS_LOW_AS);
+        $asLowAs = $this->applyPlugin(
+            true,
+            [],
+            null,
+            null,
+            MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS)
+        );
 
         $this->assertFalse($default['affirmExpress']['promo']);
         $this->assertTrue($asLowAs['affirmExpress']['promo']);
+    }
+
+    public function testCustomMarkupWithThePromoMessageAsksForItWhateverTheStyle()
+    {
+        $custom = $this->applyPlugin(true, [], null, null, '<p class="Affirm-As-Low-As"></p>');
+
+        $this->assertTrue($custom['affirmExpress']['promo']);
+    }
+
+    public function testCustomMarkupWithoutThePromoMessageDoesNotAskForIt()
+    {
+        $custom = $this->applyPlugin(
+            true,
+            [],
+            null,
+            null,
+            str_replace('affirm-as-low-as', 'my-message', MinicartLayout::getDefaultLayout(MinicartLayout::STYLE_AS_LOW_AS))
+        );
+
+        $this->assertFalse($custom['affirmExpress']['promo']);
     }
 }
