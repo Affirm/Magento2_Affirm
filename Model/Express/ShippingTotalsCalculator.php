@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Model\Express;
 
 use Astound\Affirm\Helper\Currency;
+use Astound\Affirm\Logger\Logger;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
 use Magento\Directory\Model\RegionFactory;
@@ -42,12 +43,17 @@ class ShippingTotalsCalculator
     /** @var DirectoryHelper */
     private $directoryHelper;
 
+    /** @var Logger */
+    private $logger;
+
     public function __construct(
         CountryFactory $countryFactory,
         RegionFactory $regionFactory,
         Currency $currencyHelper,
-        DirectoryHelper $directoryHelper
+        DirectoryHelper $directoryHelper,
+        Logger $logger
     ) {
+        $this->logger = $logger;
         $this->countryFactory = $countryFactory;
         $this->regionFactory = $regionFactory;
         $this->directoryHelper = $directoryHelper;
@@ -56,12 +62,12 @@ class ShippingTotalsCalculator
 
     /**
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping Affirm shipping object (line1, line2, city, state, zipcode, country)
+     * @param ShippingAddress $shipping The address Affirm sent
      * @param string $currency
      * @return ShippingCalculation The shipping options, or INVALID_SHIPPING_ADDRESS / UNSUPPORTED_SHIPPING_ZONE /
      *                             SHIPPING_METHOD_UNAVAILABLE / INVENTORY_UNAVAILABLE as an error
      */
-    public function calculate($quote, array $shipping, $currency)
+    public function calculate($quote, ShippingAddress $shipping, $currency)
     {
         // Affirm's address and every shipping method tried are written onto the shopper's own quote address to get
         // rates and totals, so what the address held is put back afterwards, whatever the outcome: the quote ends as
@@ -73,21 +79,47 @@ class ShippingTotalsCalculator
         $original = $this->captureAddress($address);
         $couponCode = $quote->getCouponCode();
         try {
-            return $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
+            $calculation = $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
         } finally {
             $this->restoreAddress($quote, $address, $original, $couponCode);
+        }
+        if (!$calculation->hasErrors()) {
+            $this->warnOfAddressDependentSubtotal($quote, $currency, $calculation->getSubtotal());
+        }
+        return $calculation;
+    }
+
+    /**
+     * Affirm compares the subtotal of the response with the one sent when the checkout was created, which was taken
+     * with the shopper's own address, and also needs each option's total to add up to the response's subtotal, which
+     * is taken with Affirm's address. When a cart rule applies only to some countries, regions or zips the two
+     * differ and Affirm rejects the response, so say why in the log. The quote is back on the shopper's address here.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param string $currency
+     * @param int $subtotal The subtotal returned for Affirm's address, in minor units
+     */
+    private function warnOfAddressDependentSubtotal($quote, $currency, $subtotal)
+    {
+        $shoppersSubtotal = $this->subtotalAfterDiscounts($quote, $currency);
+        if ($shoppersSubtotal !== $subtotal) {
+            $this->logger->warning(
+                'Affirm express shipping-totals: a cart rule gives a different subtotal for the shipping address than '
+                . 'for the shopper\'s own, so Affirm will reject the response as a subtotal mismatch',
+                ['subtotal_for_affirm_address' => $subtotal, 'subtotal_for_shopper_address' => $shoppersSubtotal]
+            );
         }
     }
 
     /**
      * @param \Magento\Quote\Model\Quote $quote
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
-     * @param array $shipping Affirm shipping object
+     * @param ShippingAddress $shipping The address Affirm sent
      * @param string $currency
      * @param string|null $couponCode The quote's coupon code before the calculation
      * @return ShippingCalculation
      */
-    private function calculateForAddress($quote, $address, array $shipping, $currency, $couponCode)
+    private function calculateForAddress($quote, $address, ShippingAddress $shipping, $currency, $couponCode)
     {
         $addressFailure = $this->applyAddress($quote, $shipping);
         if ($addressFailure !== null) {
@@ -108,7 +140,11 @@ class ShippingTotalsCalculator
         if ($stockFailure !== null) {
             return $stockFailure;
         }
-        return $this->calculateOptions($quote, $address, $rates, $currency, $couponCode);
+        // Read now, while Affirm's address is on the quote: calculate() puts the shopper's own address back before it
+        // returns, and a cart rule conditioned on country, region or zip would give a different subtotal for it than
+        // for the options priced above.
+        $subtotal = $this->subtotalAfterDiscounts($quote, $currency);
+        return $this->calculateOptions($quote, $address, $rates, $currency, $couponCode, $subtotal);
     }
 
     /**
@@ -122,15 +158,16 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address\Rate[] $rates
      * @param string $currency
      * @param string|null $couponCode The quote's coupon code before the calculation
+     * @param int $subtotal Subtotal for Affirm's address, in minor units
      * @return ShippingCalculation
      */
-    private function calculateOptions($quote, $address, array $rates, $currency, $couponCode)
+    private function calculateOptions($quote, $address, array $rates, $currency, $couponCode, $subtotal)
     {
         $options = [];
         foreach ($rates as $rate) {
             $options[] = $this->constructShippingOption($quote, $address, $rate, $currency, $couponCode);
         }
-        return ShippingCalculation::calculated($options);
+        return ShippingCalculation::calculated($options, $subtotal);
     }
 
     /**
@@ -197,7 +234,7 @@ class ShippingTotalsCalculator
      * @param string $currency
      * @return int
      */
-    public function getSubtotal($quote, $currency)
+    private function subtotalAfterDiscounts($quote, $currency)
     {
         $shippingDiscount = (float)$quote->getShippingAddress()->getBaseShippingDiscountAmount();
 
@@ -301,10 +338,10 @@ class ShippingTotalsCalculator
 
     /**
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @return ShippingCalculation|null Null once the address is on the quote; otherwise the failed calculation
      */
-    private function applyAddress($quote, array $shipping)
+    private function applyAddress($quote, ShippingAddress $shipping)
     {
         $result = $this->resolveCountry($quote, $shipping);
         if ($result->hasErrors()) {
@@ -320,14 +357,14 @@ class ShippingTotalsCalculator
         }
 
         // Magento stores the street of a quote address as an array of lines: Affirm's line1, then line2 if it sent one.
-        $street = [$shipping['line1']];
-        if (!empty($shipping['line2'])) {
-            $street[] = $shipping['line2'];
+        $street = [$shipping->getLine1()];
+        if ($shipping->getLine2() !== null) {
+            $street[] = $shipping->getLine2();
         }
         $quote->getShippingAddress()->addData([
             'street' => $street,
-            'city' => $shipping['city'],
-            'postcode' => $shipping['zipcode'],
+            'city' => $shipping->getCity(),
+            'postcode' => $shipping->getZipcode(),
             'country_id' => $countryId,
             'region' => $regionResult->getRegionName(),
             'region_id' => $regionResult->getRegionId(),
@@ -338,17 +375,17 @@ class ShippingTotalsCalculator
     /**
      * Match the state Affirm sent to one of the country's regions.
      *
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @param string $countryId The Magento country id
      * @return RegionResolution The region (its id is null when none matched and the country does not require one),
      *                          or INVALID_SHIPPING_ADDRESS
      */
-    private function resolveRegion(array $shipping, $countryId)
+    private function resolveRegion(ShippingAddress $shipping, $countryId)
     {
         // Affirm's "state" may be a code (CA) or a name (California); Magento needs the region id, so try the code,
         // then the name. Only whitespace is trimmed: both lookups are case-insensitive through the database collation,
         // and a name is matched against Magento's default (English) region name, so a localized one is not matched.
-        $state = trim((string)$shipping['state']);
+        $state = trim((string)$shipping->getState());
         $region = $this->regionFactory->create()->loadByCode($state, $countryId);
         if (!$region->getId()) {
             $region = $this->regionFactory->create()->loadByName($state, $countryId);
@@ -372,15 +409,15 @@ class ShippingTotalsCalculator
      * Look up the country Affirm sent and check the store ships there.
      *
      * @param \Magento\Quote\Model\Quote $quote
-     * @param array $shipping
+     * @param ShippingAddress $shipping
      * @return CountryResolution The Magento country id, or UNSUPPORTED_SHIPPING_ZONE / INVALID_SHIPPING_ADDRESS
      */
-    private function resolveCountry($quote, array $shipping)
+    private function resolveCountry($quote, ShippingAddress $shipping)
     {
         // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
         // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
         try {
-            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping['country']));
+            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping->getCountry()));
             $countryId = $country->getCountryId();
         } catch (LocalizedException $e) {
             $countryId = null;

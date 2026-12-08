@@ -2,7 +2,9 @@
 namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Helper\Currency;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\Errors;
+use Astound\Affirm\Model\Express\ShippingAddress;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
@@ -25,6 +27,7 @@ class ShippingTotalsCalculatorTest extends TestCase
      * @param \ArrayObject|null $countryLookups Collects the country codes the country is looked up by
      * @param bool $countryLookupThrows Whether the country lookup throws, as Magento's does for a code that is not
      *                                  2 or 3 characters long
+     * @param Logger|null $logger
      */
     private function calculator(
         ?string $countryId = 'US',
@@ -32,7 +35,8 @@ class ShippingTotalsCalculatorTest extends TestCase
         bool $regionRequired = true,
         ?\ArrayObject $stateLookups = null,
         ?\ArrayObject $countryLookups = null,
-        bool $countryLookupThrows = false
+        bool $countryLookupThrows = false,
+        ?Logger $logger = null
     ): ShippingTotalsCalculator {
         $countryLookups = $countryLookups ?? new \ArrayObject();
         $country = new class($countryId, $countryLookups, $countryLookupThrows) extends DataObject {
@@ -86,7 +90,13 @@ class ShippingTotalsCalculatorTest extends TestCase
         $directoryHelper = $this->createMock(DirectoryHelper::class);
         $directoryHelper->method('isRegionRequired')->willReturn($regionRequired);
 
-        return new ShippingTotalsCalculator($countryFactory, $regionFactory, new Currency(), $directoryHelper);
+        return new ShippingTotalsCalculator(
+            $countryFactory,
+            $regionFactory,
+            new Currency(),
+            $directoryHelper,
+            $logger ?? $this->createMock(Logger::class)
+        );
     }
 
     private function quote(
@@ -120,9 +130,18 @@ class ShippingTotalsCalculatorTest extends TestCase
         return $quote;
     }
 
-    private function shipping(): array
+    /**
+     * @param array $override Fields to replace in the default address
+     */
+    private function shipping(array $override = []): ShippingAddress
     {
-        return ['line1' => '1 Main', 'city' => 'SF', 'state' => 'CA', 'zipcode' => '94105', 'country' => 'USA'];
+        return ShippingAddress::fromArray($override + [
+            'line1' => '1 Main',
+            'city' => 'SF',
+            'state' => 'CA',
+            'zipcode' => '94105',
+            'country' => 'USA',
+        ]);
     }
 
     public function testNoRatesReturnsShippingMethodUnavailable()
@@ -316,36 +335,92 @@ class ShippingTotalsCalculatorTest extends TestCase
     }
 
     /**
-     * A quote with the totals collected: real magic getters and setters, only the shipping address is given
+     * A cart rule on the zip: the shopper's own address (empty) gets no discount, Affirm's address does
      */
-    private function quoteWithTotals(float $subtotalWithDiscount, float $shippingDiscount): Quote
+    private function zipRuleQuote(): Quote
     {
-        $address = $this->getMockBuilder(Address::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $address->setData(['base_shipping_discount_amount' => $shippingDiscount]);
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        // Real magic getters and setters: the collection is the only thing mocked
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getShippingAddress'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
             ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
+            $quote->setData('base_subtotal_with_discount', $address->getPostcode() === '94105' ? 645.59 : 806.99);
+            return $quote;
+        });
         $quote->method('getShippingAddress')->willReturn($address);
-        $quote->setData(['subtotal' => 806.99, 'base_subtotal_with_discount' => $subtotalWithDiscount]);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
 
         return $quote;
     }
 
-    public function testSubtotalIsTheAmountAfterDiscounts()
+    public function testSubtotalIsTheAmountAfterDiscountsForAffirmsAddress()
     {
-        $quote = $this->quoteWithTotals(645.59, 0.0);
+        $calculation = $this->calculator()->calculate($this->zipRuleQuote(), $this->shipping(), 'USD');
 
-        $this->assertSame(64559, $this->calculator()->getSubtotal($quote, 'USD'));
+        $this->assertSame(64559, $calculation->getSubtotal());
+    }
+
+    public function testASubtotalThatDependsOnTheAddressIsLogged()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->once())->method('warning')->with(
+            $this->stringContains('subtotal mismatch'),
+            ['subtotal_for_affirm_address' => 64559, 'subtotal_for_shopper_address' => 80699]
+        );
+
+        $this->calculator('US', true, true, null, null, false, $logger)
+            ->calculate($this->zipRuleQuote(), $this->shipping(), 'USD');
+    }
+
+    public function testNothingIsLoggedWhenTheSubtotalIsTheSameForBothAddresses()
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+
+        $this->calculator('US', true, true, null, null, false, $logger)
+            ->calculate($this->quote(), $this->shipping(), 'USD');
     }
 
     public function testSubtotalDoesNotTakeTheShippingDiscountOffAgain()
     {
         // 100 of items less a 10 item discount and a 4 shipping discount: Magento's subtotal with discount is 86, and
         // the shipping amount of each option is already after the 4, so the subtotal reported is the 90 of the items
-        $quote = $this->quoteWithTotals(86.0, 4.0);
+        $address = $this->getMockBuilder(Address::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getGroupedAllShippingRates', 'collectShippingRates'])
+            ->getMock();
+        $address->method('getGroupedAllShippingRates')->willReturn([[
+            new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate']),
+        ]]);
+        $store = $this->createMock(Store::class);
+        $store->method('getConfig')->willReturn('US,CA');
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->getMock();
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
+            $quote->setData('base_subtotal_with_discount', 86.0);
+            $address->setData('base_shipping_discount_amount', 4.0);
+            return $quote;
+        });
+        $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getStore')->willReturn($store);
+        $quote->method('getAllItems')->willReturn([]);
 
-        $this->assertSame(9000, $this->calculator()->getSubtotal($quote, 'USD'));
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertSame(9000, $calculation->getSubtotal());
     }
 
     public function testAmountsAreInTheBaseCurrencyWhenTheQuoteCurrencyIsAnother()
@@ -382,11 +457,10 @@ class ShippingTotalsCalculatorTest extends TestCase
             'grand_total' => 155.25,
         ]);
 
-        $calculator = $this->calculator();
-        $calculation = $calculator->calculate($quote, $this->shipping(), 'CAD');
+        $calculation = $this->calculator()->calculate($quote, $this->shipping(), 'CAD');
 
         $option = $calculation->getOptions()[0];
-        $this->assertSame(10000, $calculator->getSubtotal($quote, 'CAD'));
+        $this->assertSame(10000, $calculation->getSubtotal());
         $this->assertSame([1000, 500, 11500], [$option['shipping_amount'], $option['tax_amount'], $option['total']]);
     }
 
@@ -472,7 +546,7 @@ class ShippingTotalsCalculatorTest extends TestCase
     {
         // Magento's lookup throws for a name or an empty value instead of finding nothing
         $calculator = $this->calculator('US', true, true, null, null, true);
-        $shipping = ['country' => 'United States'] + $this->shipping();
+        $shipping = $this->shipping(['country' => 'United States']);
 
         $calculation = $calculator->calculate($this->quote(), $shipping, 'USD');
 
@@ -537,7 +611,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         $lookups = new \ArrayObject();
         $calculator = $this->calculator('US', true, true, null, $lookups);
 
-        $calculator->calculate($this->quote(), ['country' => ' USA '] + $this->shipping(), 'USD');
+        $calculator->calculate($this->quote(), $this->shipping(['country' => ' USA ']), 'USD');
 
         $this->assertSame(['USA'], $lookups->getArrayCopy());
     }
@@ -547,7 +621,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         $lookups = new \ArrayObject();
         $calculator = $this->calculator('US', true, true, $lookups);
 
-        $calculator->calculate($this->quote(), ['state' => ' CA '] + $this->shipping(), 'USD');
+        $calculator->calculate($this->quote(), $this->shipping(['state' => ' CA ']), 'USD');
 
         $this->assertSame(['CA'], $lookups->getArrayCopy());
     }

@@ -17,10 +17,11 @@ class ShippingCalculationTest extends TestCase
 
     public function testCalculatedCarriesTheOptionsAndNoError()
     {
-        $calculation = ShippingCalculation::calculated(self::OPTIONS);
+        $calculation = ShippingCalculation::calculated(self::OPTIONS, 2200);
 
         $this->assertFalse($calculation->hasErrors());
         $this->assertSame(self::OPTIONS, $calculation->getOptions());
+        $this->assertSame(2200, $calculation->getSubtotal());
         $this->assertNull($calculation->getError());
     }
 
@@ -33,6 +34,7 @@ class ShippingCalculationTest extends TestCase
 
         $this->assertTrue($calculation->hasErrors());
         $this->assertSame([], $calculation->getOptions());
+        $this->assertSame(0, $calculation->getSubtotal());
         $this->assertSame(
             ['error_code' => Errors::INVENTORY_UNAVAILABLE, 'message' => 'One or more items are unavailable'],
             $calculation->getError()
