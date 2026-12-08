@@ -1,7 +1,6 @@
 <?php
 namespace Astound\Affirm\Model\Express;
 
-use Astound\Affirm\Gateway\Helper\Request\Action;
 use Astound\Affirm\Gateway\Http\Client\ClientService;
 use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Exception\LocalizedException;
@@ -236,19 +235,29 @@ class CheckoutReconciler
         $source = $this->addressFields($billing) ? $billing : $shipping;
         $fields = $this->addressFields($source);
         if (!$fields) {
-            return;
+            // Only a virtual quote gets here (a shipping address is required otherwise), and nothing else checks it
+            throw new LocalizedException(__('Affirm did not return a billing address for this checkout.'));
         }
         // Affirm returns USA/CAN; Magento's quote address validator rejects anything but its own country id
         $countryId = $this->calculator->resolveCountryId($fields['country']);
         if (!$countryId) {
             throw new LocalizedException(__('The billing address from Affirm cannot be used: Unknown country'));
         }
+        // The region id decides tax when it is based on the billing address, and a region-required country has to
+        // have one, as for the shipping address
+        $region = $this->calculator->resolveRegion(ShippingAddress::fromArray($fields), $countryId);
+        if ($region->hasErrors()) {
+            throw new LocalizedException(
+                __('The billing address from Affirm cannot be used: %1', $region->getError()['message'])
+            );
+        }
         $data = $this->nameFields($billing, $shipping) + [
             'street' => array_values(array_filter([$fields['line1'], $fields['line2'] ?? null])),
             'city' => $fields['city'],
             'postcode' => $fields['zipcode'],
             'country_id' => $countryId,
-            'region' => $fields['state'],
+            'region' => $region->getRegionName(),
+            'region_id' => $region->getRegionId(),
         ];
         $email = $billing['email'] ?? ($shipping['email'] ?? null);
         if ($email) {
@@ -304,6 +313,11 @@ class CheckoutReconciler
             $first = $parts[0];
             $last = $parts[1] ?? $parts[0];
         }
-        return array_filter(['firstname' => $first, 'lastname' => $last], 'strlen');
+        return array_filter(
+            ['firstname' => $first, 'lastname' => $last],
+            function ($value) {
+                return $value !== null && $value !== '';
+            }
+        );
     }
 }

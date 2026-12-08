@@ -4,6 +4,7 @@ namespace Astound\Affirm\Test\Unit\Model\Express;
 use Astound\Affirm\Gateway\Http\Client\ClientService;
 use Astound\Affirm\Model\Express\CheckoutReconciler;
 use Astound\Affirm\Model\Express\Errors;
+use Astound\Affirm\Model\Express\RegionResolution;
 use Astound\Affirm\Model\Express\ShippingCalculation;
 use Astound\Affirm\Model\Express\ShippingTotalsCalculator;
 use Magento\Framework\Exception\LocalizedException;
@@ -27,6 +28,7 @@ class CheckoutReconcilerTest extends TestCase
         $calculator->method('resolveCountryId')->willReturnCallback(
             fn($code) => ['USA' => 'US', 'US' => 'US', 'CAN' => 'CA', 'CA' => 'CA'][$code] ?? null
         );
+        $calculator->method('resolveRegion')->willReturn(RegionResolution::found(12, 'California'));
         return $calculator;
     }
 
@@ -232,6 +234,73 @@ class CheckoutReconcilerTest extends TestCase
             'merchant' => ['checkout_variant' => 'express'],
             'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
             'billing' => $nowhere,
+        ])->reconcile($quote, 'tok', 'USA');
+    }
+
+    public function testBillingGetsTheRegionIdAndName(): void
+    {
+        [$quote, $shipping, $billing] = $this->quote();
+        $billing->expects($this->once())->method('addData')->with($this->callback(
+            fn($d) => $d['region_id'] === 12 && $d['region'] === 'California'
+        ));
+
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
+            'billing' => self::SHIPPING,
+        ])->reconcile($quote, 'tok', 'USA');
+    }
+
+    public function testBillingStateThatIsNotARegionOfTheCountryThrowsBeforeTouchingTheBillingAddress(): void
+    {
+        [$quote, $shipping, $billing] = $this->quote(true, 1);
+        $billing->expects($this->never())->method('addData');
+        $calculator = $this->createMock(ShippingTotalsCalculator::class);
+        $calculator->method('resolveCountryId')->willReturn('US');
+        $calculator->method('resolveRegion')->willReturn(
+            RegionResolution::failed(Errors::INVALID_SHIPPING_ADDRESS, 'Unknown state for this country', ['shipping.state'])
+        );
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Unknown state for this country');
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
+            'billing' => self::SHIPPING,
+        ], $calculator)->reconcile($quote, 'tok', 'USA');
+    }
+
+    public function testVirtualQuoteWithoutAUsableBillingAddressThrows(): void
+    {
+        $billing = $this->createMock(Address::class);
+        $billing->expects($this->never())->method('addData');
+        $quote = $this->createMock(Quote::class);
+        $quote->method('getIsVirtual')->willReturn(true);
+        $quote->method('getBillingAddress')->willReturn($billing);
+        $quote->expects($this->never())->method('collectTotals');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('billing address');
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+        ])->reconcile($quote, 'tok', 'USA');
+    }
+
+    public function testNameWithoutALastNameLeavesOutTheLastName(): void
+    {
+        [$quote, $shipping, $billing] = $this->quote();
+        $billing->expects($this->once())->method('addData')->with($this->callback(
+            fn($d) => $d['firstname'] === 'Cher' && !array_key_exists('lastname', $d)
+        ));
+
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
+            'billing' => ['name' => ['first' => 'Cher']] + self::SHIPPING,
         ])->reconcile($quote, 'tok', 'USA');
     }
 }
