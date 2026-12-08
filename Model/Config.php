@@ -35,6 +35,7 @@
 
 namespace Astound\Affirm\Model;
 
+use Astound\Affirm\Model\Config\Backend\Url;
 use Magento\Payment\Model\Method\ConfigInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -362,28 +363,56 @@ class Config implements ConfigInterface
      */
     public function getApiUrl()
     {
-        $override = $this->getUrlOverride(self::KEY_API_URL_OVERRIDE);
-        if ($override !== null) {
-            return $override;
-        }
-        return ($this->getMode() == 'sandbox') ?
-            self::API_URL_SANDBOX :
-            self::API_URL_PRODUCTION;
+        return self::resolveApiUrl(
+            $this->getMode(),
+            $this->getValue(self::KEY_API_URL_OVERRIDE, $this->getCurrentStoreId())
+        );
     }
 
     /**
-     * Return the configured URL override for the given key, or null when unset.
+     * The API host for a mode. A configured override is used only in sandbox mode and only when it is an https URL
+     * (a value that bypassed the admin validation is ignored), so production traffic, with its API keys, always goes
+     * to Affirm. The override is returned without a trailing slash, so a path can be appended to it.
      *
-     * Used to point the extension at a non-default Affirm environment (e.g. a test environment).
-     *
-     * @param string $key
-     * @return string|null
+     * @param string $mode
+     * @param mixed $override
+     * @return string
      */
-    private function getUrlOverride($key)
+    public static function resolveApiUrl($mode, $override)
     {
-        $value = $this->getValue($key, $this->getCurrentStoreId());
-        $value = is_string($value) ? trim($value) : '';
-        return $value === '' ? null : $value;
+        if ($mode === 'sandbox') {
+            $override = self::usableOverride($override);
+            return $override !== '' ? rtrim($override, '/') : self::API_URL_SANDBOX;
+        }
+        return self::API_URL_PRODUCTION;
+    }
+
+    /**
+     * The affirm.js URL for a mode; the override follows the same rules as for the API host.
+     *
+     * @param string $mode
+     * @param mixed $override
+     * @return string
+     */
+    public static function resolveScript($mode, $override)
+    {
+        if ($mode === 'sandbox') {
+            $override = self::usableOverride($override);
+            return $override !== '' ? $override : self::JS_URL_SANDBOX;
+        }
+        return self::JS_URL_PRODUCTION;
+    }
+
+    /**
+     * The trimmed override when it is a valid https URL, otherwise an empty string
+     *
+     * @param mixed $override
+     * @return string
+     */
+    private static function usableOverride($override)
+    {
+        $override = is_string($override) ? trim($override) : '';
+        return Url::isValidHttpsUrl($override) ? $override : '';
     }
 
     /**
@@ -393,13 +422,10 @@ class Config implements ConfigInterface
      */
     public function getScript()
     {
-        $override = $this->getUrlOverride(self::KEY_JS_URL_OVERRIDE);
-        if ($override !== null) {
-            return $override;
-        }
-        return ($this->getMode() == 'sandbox') ?
-            self::JS_URL_SANDBOX :
-            self::JS_URL_PRODUCTION;
+        return self::resolveScript(
+            $this->getMode(),
+            $this->getValue(self::KEY_JS_URL_OVERRIDE, $this->getCurrentStoreId())
+        );
     }
 
     /**

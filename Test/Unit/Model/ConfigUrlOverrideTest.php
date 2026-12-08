@@ -62,24 +62,73 @@ class ConfigUrlOverrideTest extends TestCase
         $this->assertSame(Config::JS_URL_PRODUCTION, $production->getScript());
     }
 
-    public function testOverridesTakePrecedenceInAnyModeAndAreTrimmed(): void
+    public function testOverridesAreUsedInSandboxModeAndTrimmed(): void
     {
-        foreach (['sandbox', 'production'] as $mode) {
-            $config = $this->config([
-                self::MODE_PATH => $mode,
-                self::API_PATH => '  https://api.thor.example.com  ',
-                self::JS_PATH => ' https://cdn.thor.example.com/js/v2/affirm.js ',
-            ]);
-            $this->assertSame('https://api.thor.example.com', $config->getApiUrl());
-            $this->assertSame('https://cdn.thor.example.com/js/v2/affirm.js', $config->getScript());
-        }
+        $config = $this->config([
+            self::MODE_PATH => 'sandbox',
+            self::API_PATH => '  https://api.thor.example.com  ',
+            self::JS_PATH => ' https://cdn.thor.example.com/js/v2/affirm.js ',
+        ]);
+
+        $this->assertSame('https://api.thor.example.com', $config->getApiUrl());
+        $this->assertSame('https://cdn.thor.example.com/js/v2/affirm.js', $config->getScript());
+    }
+
+    public function testOverridesAreIgnoredInProductionMode(): void
+    {
+        $config = $this->config([
+            self::MODE_PATH => 'production',
+            self::API_PATH => 'https://api.thor.example.com',
+            self::JS_PATH => 'https://cdn.thor.example.com/js/v2/affirm.js',
+        ]);
+
+        $this->assertSame(Config::API_URL_PRODUCTION, $config->getApiUrl());
+        $this->assertSame(Config::JS_URL_PRODUCTION, $config->getScript());
+    }
+
+    public function testApiOverrideHasNoTrailingSlashSoAPathCanBeAppended(): void
+    {
+        $config = $this->config([self::MODE_PATH => 'sandbox', self::API_PATH => 'https://api.thor.example.com//']);
+
+        $this->assertSame('https://api.thor.example.com', $config->getApiUrl());
+    }
+
+    public static function unusableOverrides(): array
+    {
+        return [
+            'http' => ['http://api.thor.example.com'],
+            'no scheme' => ['api.thor.example.com'],
+            'single label host' => ['https://thor'],
+            'junk' => ['not a url'],
+        ];
+    }
+
+    #[DataProvider('unusableOverrides')]
+    public function testAnOverrideThatIsNotAnHttpsUrlIsIgnored(string $override): void
+    {
+        // A value that bypassed the admin validation must not receive the API keys
+        $config = $this->config([self::MODE_PATH => 'sandbox', self::API_PATH => $override, self::JS_PATH => $override]);
+
+        $this->assertSame(Config::API_URL_SANDBOX, $config->getApiUrl());
+        $this->assertSame(Config::JS_URL_SANDBOX, $config->getScript());
     }
 
     public function testApiAndJsOverridesAreIndependent(): void
     {
-        $config = $this->config([self::MODE_PATH => 'production', self::API_PATH => 'https://api.thor.example.com']);
+        $config = $this->config([self::MODE_PATH => 'sandbox', self::API_PATH => 'https://api.thor.example.com']);
 
         $this->assertSame('https://api.thor.example.com', $config->getApiUrl());
-        $this->assertSame(Config::JS_URL_PRODUCTION, $config->getScript());
+        $this->assertSame(Config::JS_URL_SANDBOX, $config->getScript());
+    }
+
+    public function testTheResolversServeTheCallSitesThatDoNotUseConfig(): void
+    {
+        $this->assertSame(
+            'https://api.thor.example.com',
+            Config::resolveApiUrl('sandbox', 'https://api.thor.example.com/')
+        );
+        $this->assertSame(Config::API_URL_PRODUCTION, Config::resolveApiUrl('production', 'https://api.thor.example.com'));
+        $this->assertSame(Config::API_URL_SANDBOX, Config::resolveApiUrl('sandbox', null));
+        $this->assertSame(Config::JS_URL_SANDBOX, Config::resolveScript('sandbox', false));
     }
 }
