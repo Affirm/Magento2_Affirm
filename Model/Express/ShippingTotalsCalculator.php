@@ -380,7 +380,7 @@ class ShippingTotalsCalculator
      * @return RegionResolution The region (its id is null when none matched and the country does not require one),
      *                          or INVALID_SHIPPING_ADDRESS
      */
-    private function resolveRegion(ShippingAddress $shipping, $countryId)
+    public function resolveRegion(ShippingAddress $shipping, $countryId)
     {
         // Affirm's "state" may be a code (CA) or a name (California); Magento needs the region id, so try the code,
         // then the name. Only whitespace is trimmed: both lookups are case-insensitive through the database collation,
