@@ -62,7 +62,7 @@ class Url extends Value
         }
         // The generated default goes through the same rule: if the secure base URL of this scope is
         // empty or not https, saving fails instead of storing a relative or insecure callback URL.
-        if (!$this->isValidUrl($value)) {
+        if (!self::isValidHttpsUrl($value)) {
             throw new LocalizedException(
                 __('Please enter a valid URL starting with https://, including a full domain name.')
             );
@@ -96,7 +96,7 @@ class Url extends Value
      * @param string $value
      * @return bool
      */
-    private function isValidUrl(string $value): bool
+    public static function isValidHttpsUrl(string $value): bool
     {
         if (!filter_var($value, FILTER_VALIDATE_URL)) {
             return false;
