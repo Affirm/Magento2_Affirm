@@ -204,6 +204,24 @@ class Checkout
     }
 
     /**
+     * Place the order from the quote of a product page Express purchase instead of the session's cart. The quote
+     * is not assigned to anyone, so a logged in shopper's order is theirs only when it is assigned here.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @return $this
+     */
+    public function useExpressProductQuote($quote)
+    {
+        $this->quote = $quote;
+        if ($this->getCustomerSession()->isLoggedIn()) {
+            $quote->assignCustomer($this->getCustomerSession()->getCustomerDataObject());
+            $quote->setCustomerIsGuest(false);
+            $quote->setCheckoutMethod(\Magento\Checkout\Model\Type\Onepage::METHOD_CUSTOMER);
+        }
+        return $this;
+    }
+
+    /**
      * Retrieve customer session object
      *
      * @return \Magento\Customer\Model\Session

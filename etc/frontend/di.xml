@@ -33,6 +33,9 @@
         <plugin name="affirm_aslowas_cart" type="\Astound\Affirm\Model\Plugin\MiniCart\AsLowAs\ConfigPlugin" />
         <plugin name="affirm_express_cart" type="\Astound\Affirm\Model\Plugin\MiniCart\ExpressCheckout\ConfigPlugin" />
     </type>
+    <type name="Magento\Checkout\Model\Session">
+        <plugin name="affirm_restore_cart_after_express_order" type="Astound\Affirm\Model\Plugin\Checkout\RestoreCartAfterExpressOrder" />
+    </type>
     <!-- ConfigProvider (and the checkout session it needs) is only built when the minicart or cart button is active -->
     <type name="Astound\Affirm\Model\Express\ButtonConfig">
         <arguments>
