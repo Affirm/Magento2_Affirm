@@ -19,6 +19,14 @@
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
+        <!-- Bundle products have their own add to cart block -->
+        <referenceBlock name="product.info.addtocart.bundle">
+            <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button.bundle" template="Astound_Affirm::product/express-button.phtml" before="-">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
         <referenceBlock name="bundle.summary">
             <block class="Astound\Affirm\Block\Promotion\ProductPage\Aslowas" name="aslowas.bundle" template="Astound_Affirm::promotion/aslowasPDP.phtml" after="-">
                 <arguments>
