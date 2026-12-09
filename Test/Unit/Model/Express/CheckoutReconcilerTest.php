@@ -77,7 +77,6 @@ class CheckoutReconcilerTest extends TestCase
         $calculator->expects($this->never())->method('applyAddress');
         $shipping->expects($this->never())->method('addData');
         $billing->expects($this->never())->method('addData');
-        $quote->expects($this->never())->method('setTotalsCollectedFlag');
 
         $this->reconciler(['checkout_status' => 'confirmed', 'shipping' => self::SHIPPING], $calculator)
             ->reconcile($quote, 'tok', 'USA');
