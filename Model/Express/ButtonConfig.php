@@ -81,6 +81,26 @@ class ButtonConfig
     }
 
     /**
+     * Config of the product page button; empty when it is off. It uses the cart page's style and layout.
+     *
+     * @return array
+     * @throws \Throwable when the config cannot be built
+     */
+    public function getPdpConfig()
+    {
+        if (!$this->affirmConfig->isExpressCheckoutPdpActive()) {
+            return [];
+        }
+        $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
+
+        return $this->getCommonConfig() + [
+            'pdpActive' => true,
+            'pdpLayout' => $layout,
+            'promo' => $this->hasPromo($layout)
+        ];
+    }
+
+    /**
      * @return array
      */
     private function getCommonConfig()

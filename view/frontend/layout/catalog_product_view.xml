@@ -50,6 +50,11 @@
             </block>
         </referenceBlock>
         <referenceContainer name="product.info.main">
+            <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button" template="Astound_Affirm::product/express-button.phtml" after="-">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
+                </arguments>
+            </block>
             <block class="Astound\Affirm\Block\Promotion\ProductPage\Aslowas" name="aslowas.after.price" template="Astound_Affirm::promotion/aslowasPDP.phtml" after="product.info.price">
                 <arguments>
                     <argument name="position" xsi:type="string">pdp</argument>

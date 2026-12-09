@@ -1,0 +1,209 @@
+<?php
+namespace Astound\Affirm\Test\Unit\Model\Express;
+
+use Astound\Affirm\Model\AffirmCheckoutManager;
+use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Express\ProductCheckoutManager;
+use Astound\Affirm\Model\Express\ProductQuoteSigner;
+use Astound\Affirm\Model\Express\ProductSupport;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product;
+use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\DataObject;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\UrlInterface;
+use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\QuoteFactory;
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+
+class ProductCheckoutManagerTest extends TestCase
+{
+    private const FORM = 'form_key=abc&product=12&related_product=&qty=2&super_attribute%5B93%5D=52&options%5B4%5D=Gift';
+
+    /** @var Quote|\PHPUnit\Framework\MockObject\MockObject */
+    private $quote;
+
+    /** @var AffirmCheckoutManager|\PHPUnit\Framework\MockObject\MockObject */
+    private $checkoutManager;
+
+    /** @var CartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $cartRepository;
+
+    /** @var UrlInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $urlBuilder;
+
+    private function product(array $websiteIds = [1]): Product
+    {
+        $product = $this->createMock(Product::class);
+        $product->method('getWebsiteIds')->willReturn($websiteIds);
+        $product->method('getProductUrl')->willReturn('https://shop.example.com/widget.html');
+        return $product;
+    }
+
+    private function manager(
+        bool $active = true,
+        ?Product $product = null,
+        bool $supported = true,
+        bool $productExists = true
+    ): ProductCheckoutManager {
+        $config = $this->createMock(Config::class);
+        $config->method('isExpressCheckoutPdpActive')->willReturn($active);
+
+        $productRepository = $this->createMock(ProductRepositoryInterface::class);
+        if ($productExists) {
+            $productRepository->method('getById')->willReturn($product ?: $this->product());
+        } else {
+            $productRepository->method('getById')->willThrowException(new NoSuchEntityException());
+        }
+
+        $store = $this->createMock(StoreInterface::class);
+        $store->method('getId')->willReturn(1);
+        $store->method('getWebsiteId')->willReturn(1);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
+        $this->quote = $this->createMock(Quote::class);
+        $this->quote->method('getId')->willReturn(77);
+        $quoteFactory = $this->createMock(QuoteFactory::class);
+        $quoteFactory->method('create')->willReturn($this->quote);
+
+        $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
+        $this->checkoutManager = $this->createMock(AffirmCheckoutManager::class);
+
+        $support = $this->createMock(ProductSupport::class);
+        $support->method('isSupported')->willReturn($supported);
+        $signer = $this->createMock(ProductQuoteSigner::class);
+        $signer->method('sign')->willReturn('sig77');
+        $customerSession = $this->createMock(CustomerSession::class);
+        $customerSession->method('getCustomerGroupId')->willReturn(2);
+        $this->urlBuilder = $this->createMock(UrlInterface::class);
+
+        return new ProductCheckoutManager(
+            $config,
+            $productRepository,
+            $storeManager,
+            $quoteFactory,
+            $this->cartRepository,
+            $this->checkoutManager,
+            $support,
+            $signer,
+            $customerSession,
+            $this->urlBuilder
+        );
+    }
+
+    public function testRefusesWhenTheButtonIsOffWithoutCreatingAQuote(): void
+    {
+        $manager = $this->manager(false);
+        $this->cartRepository->expects($this->never())->method('save');
+
+        $this->expectException(LocalizedException::class);
+        $manager->initProductCheckout(12, self::FORM);
+    }
+
+    public function testRefusesAProductThatDoesNotExist(): void
+    {
+        $manager = $this->manager(true, null, true, false);
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('not available');
+        $manager->initProductCheckout(12, self::FORM);
+    }
+
+    public function testRefusesAProductTheButtonCannotBuy(): void
+    {
+        $manager = $this->manager(true, null, false);
+        $this->cartRepository->expects($this->never())->method('save');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('cannot be bought');
+        $manager->initProductCheckout(12, self::FORM);
+    }
+
+    public function testRefusesAProductOfAnotherWebsite(): void
+    {
+        $manager = $this->manager(true, $this->product([2]));
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('cannot be bought');
+        $manager->initProductCheckout(12, self::FORM);
+    }
+
+    public function testRefusesAQuantityThatIsNotPositive(): void
+    {
+        $manager = $this->manager();
+        $this->quote->expects($this->never())->method('addProduct');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('quantity');
+        $manager->initProductCheckout(12, 'qty=0');
+    }
+
+    public function testPassesTheQuoteTextBackWhenTheProductCannotBeAdded(): void
+    {
+        $manager = $this->manager();
+        $this->quote->method('addProduct')->willReturn('The requested qty is not available');
+        $this->cartRepository->expects($this->never())->method('save');
+        $this->checkoutManager->expects($this->never())->method('initCheckoutForQuote');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('The requested qty is not available');
+        $manager->initProductCheckout(12, self::FORM);
+    }
+
+    public function testBuysOnlyTheFormsQuantityAndOptionsInAQuoteOfItsOwn(): void
+    {
+        $manager = $this->manager();
+        $this->quote->expects($this->once())->method('addProduct')->with(
+            $this->isInstanceOf(Product::class),
+            $this->callback(function (DataObject $request) {
+                return $request->getData() === [
+                    'qty' => 2.0,
+                    'super_attribute' => ['93' => '52'],
+                    'options' => ['4' => 'Gift']
+                ];
+            })
+        )->willReturn(new \stdClass());
+        $this->quote->expects($this->once())->method('setStoreId')->with(1);
+        $dataSet = [];
+        $this->quote->method('setData')->willReturnCallback(function ($key, $value) use (&$dataSet) {
+            $dataSet[$key] = $value;
+            return $this->quote;
+        });
+        $this->cartRepository->expects($this->once())->method('save')->with($this->quote);
+        $this->checkoutManager->expects($this->once())->method('initCheckoutForQuote')
+            ->with($this->quote, true)
+            ->willReturn(json_encode(['express_checkout' => true, 'order_increment_id' => '000000017']));
+        $this->urlBuilder->expects($this->once())->method('getUrl')->with(
+            'affirm/payment/confirm',
+            ['_secure' => true, '_query' => ['express_quote_id' => 77, 'express_quote_sig' => 'sig77']]
+        )->willReturn('https://shop.example.com/affirm/payment/confirm?express_quote_id=77');
+
+        $result = json_decode($manager->initProductCheckout(12, self::FORM), true);
+
+        // The quote is not the shopper's: a guest quote with the shopper's group so prices match the page
+        $this->assertSame(['customer_group_id' => 2, 'customer_is_guest' => 1, 'is_active' => 1], $dataSet);
+        $this->assertSame('000000017', $result['order_increment_id']);
+        $this->assertSame(
+            [
+                'user_confirmation_url' => 'https://shop.example.com/affirm/payment/confirm?express_quote_id=77',
+                'user_cancel_url' => 'https://shop.example.com/widget.html'
+            ],
+            $result['merchant_urls']
+        );
+    }
+
+    public function testRefusesWhenCheckoutCameBackWithoutTheExpressObject(): void
+    {
+        $manager = $this->manager();
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')->willReturn(json_encode(['currency' => 'USD']));
+
+        $this->expectException(LocalizedException::class);
+        $manager->initProductCheckout(12, self::FORM);
+    }
+}
