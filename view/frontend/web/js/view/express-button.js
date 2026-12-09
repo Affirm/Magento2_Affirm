@@ -1,7 +1,8 @@
 /**
- * Affirm Express Checkout button shown in the minicart and on the cart page under "Go to Checkout".
- * Runs outside the checkout page, so it does not use the checkout quote model or
- * window.checkoutConfig; config comes from the cart page (cart button) or window.checkout.affirmExpress (minicart).
+ * Affirm Express Checkout button shown in the minicart, on the cart page under "Go to Checkout" and on the
+ * product page. Runs outside the checkout page, so it does not use the checkout quote model or
+ * window.checkoutConfig; config comes from the page itself (cart and product page buttons) or
+ * window.checkout.affirmExpress (minicart).
  */
 define([
     'uiComponent',
@@ -10,7 +11,9 @@ define([
     'mage/storage',
     'mage/translate',
     'Magento_Customer/js/customer-data',
-    'Astound_Affirm/js/model/affirm-sdk'
+    'Astound_Affirm/js/model/affirm-sdk',
+    // Adds $.fn.valid(), which checks the product form on the product page
+    'jquery/validate'
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
@@ -20,9 +23,10 @@ define([
     return Component.extend({
         defaults: {
             template: 'Astound_Affirm/minicart/express-button',
-            // 'minicart' or 'cart': which "Enable button in ..." setting controls this instance
+            // 'minicart', 'cart' or 'pdp': which "Enable button ..." setting controls this instance
             location: 'minicart',
-            // The button's config. The cart page gives it here; the minicart's comes from window.checkout.affirmExpress
+            // The button's config. The cart and product pages give it here; the minicart's comes from
+            // window.checkout.affirmExpress
             expressConfig: null
         },
 
@@ -97,7 +101,8 @@ define([
 
         /**
          * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm
-         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location).
+         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location). The product page's markup is fixed
+         * and comes with its config.
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
          * Empty when Express or the button is off: the component is registered on every page and
@@ -112,19 +117,55 @@ define([
                 return '';
             }
 
+            if (this.location === 'pdp') {
+                return expressConfig.pdpLayout;
+            }
+
             return this.location === 'cart' ? expressConfig.cartLayout : expressConfig.layout;
         },
 
         /**
-         * Only shown when Express Checkout is active and the cart has items.
+         * Only shown when Express Checkout is active and, except on the product page, the cart has items.
          *
          * @return {Boolean}
          */
         isVisible: function () {
-            var cart = customerData.get('cart')();
+            var cart;
             var expressConfig = this.getExpressConfig();
 
+            if (this.location === 'pdp') {
+                return !!expressConfig && !!expressConfig.pdpActive;
+            }
+            cart = customerData.get('cart')();
+
             return !!expressConfig && !!expressConfig[this.location + 'Active'] && !!cart.summary_count && !!cart.possible_onepage_checkout;
+        },
+
+        /**
+         * The server call that starts the checkout. On the product page it sends the product form (quantity and
+         * options) and the server buys only that product; elsewhere it starts from the shopper's cart.
+         *
+         * @return {jqXHR|null} null when the product form is not valid; Magento shows its messages
+         */
+        initCheckout: function () {
+            var expressConfig = this.getExpressConfig();
+            var form;
+
+            if (this.location !== 'pdp') {
+                return storage.post(
+                    url.build('rest/' + expressConfig.storeCode + '/V1/affirm/order/init'),
+                    JSON.stringify({express: true})
+                );
+            }
+            form = $('#product_addtocart_form');
+            if (form.length && !form.valid()) {
+                return null;
+            }
+
+            return storage.post(
+                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/express/product-init'),
+                JSON.stringify({productId: expressConfig.productId, formData: form.serialize()})
+            );
         },
 
         /**
@@ -132,13 +173,16 @@ define([
          */
         startExpressCheckout: function () {
             var self = this;
-            var expressConfig = this.getExpressConfig();
+            var request;
 
             $('body').trigger('processStart');
-            storage.post(
-                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/order/init'),
-                JSON.stringify({express: true})
-            ).done(function (response) {
+            request = this.initCheckout();
+            if (!request) {
+                $('body').trigger('processStop');
+
+                return;
+            }
+            request.done(function (response) {
                 var result;
 
                 try {
@@ -169,7 +213,8 @@ define([
             }
             this.loadSdk(expressConfig);
             checkout = {
-                merchant: expressConfig.merchant,
+                // The product page buy has its own confirmation and cancel URLs, which identify its quote
+                merchant: $.extend({}, expressConfig.merchant, result.merchant_urls || {}),
                 config: {financial_product_key: null},
                 // Enterprise returns gift wrapping and printed cards separately; the standard checkout adds them too
                 items: result.items.concat(result.wrapped_items || []),
