@@ -81,6 +81,26 @@ class ButtonConfig
     }
 
     /**
+     * Config of the product page button, "Buy now with Affirm" beside Add to Cart; empty when it is off.
+     * Its markup is fixed (etc/express_checkout/pdp_layout.html): it is sized to sit in the Add to Cart row.
+     *
+     * @return array
+     * @throws \Throwable when the config cannot be built
+     */
+    public function getPdpConfig()
+    {
+        if (!$this->affirmConfig->isExpressCheckoutPdpActive()) {
+            return [];
+        }
+
+        return $this->getCommonConfig() + [
+            'pdpActive' => true,
+            'pdpLayout' => rtrim((string)file_get_contents(dirname(__DIR__, 2) . '/etc/express_checkout/pdp_layout.html')),
+            'promo' => false
+        ];
+    }
+
+    /**
      * @return array
      */
     private function getCommonConfig()
