@@ -17,6 +17,9 @@ define([
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
+    // Prefix of what the button writes to the browser console, so it can be told from the page's other messages
+    var LOG_PREFIX = 'Affirm Express:';
+
     // The promo refresh is page-wide, so the minicart and cart buttons together subscribe to cart changes once
     var promoSubscribed = false;
 
@@ -159,6 +162,8 @@ define([
             }
             form = $('#product_addtocart_form');
             if (form.length && !form.valid()) {
+                console.warn(LOG_PREFIX, 'the product form is not valid, so the checkout was not started');
+
                 return null;
             }
 
@@ -189,9 +194,16 @@ define([
                     result = typeof response === 'string' ? JSON.parse(response) : response;
                     self.openAffirm(result);
                 } catch (e) {
+                    console.error(LOG_PREFIX, 'the response cannot be used to open Affirm', e, response);
                     self.showError();
                 }
-            }).fail(function () {
+            }).fail(function (jqXHR) {
+                console.error(
+                    LOG_PREFIX,
+                    'the request to start the checkout failed',
+                    jqXHR.status,
+                    jqXHR.responseJSON ? jqXHR.responseJSON.message : jqXHR.statusText
+                );
                 self.showError();
             }).always(function () {
                 $('body').trigger('processStop');
