@@ -72,14 +72,15 @@ class CheckoutReconcilerTest extends TestCase
 
     public function testStandardCheckoutIsLeftUntouched(): void
     {
-        [$quote] = $this->quote(true, 0);
+        [$quote, $shipping, $billing] = $this->quote(true, 0);
         $calculator = $this->calculator();
         $calculator->expects($this->never())->method('applyAddress');
+        $shipping->expects($this->never())->method('addData');
+        $billing->expects($this->never())->method('addData');
+        $quote->expects($this->never())->method('setTotalsCollectedFlag');
 
-        $result = $this->reconciler(['checkout_status' => 'confirmed', 'shipping' => self::SHIPPING], $calculator)
+        $this->reconciler(['checkout_status' => 'confirmed', 'shipping' => self::SHIPPING], $calculator)
             ->reconcile($quote, 'tok', 'USA');
-
-        $this->assertFalse($result);
     }
 
     public function testExpressCheckoutAppliesAddressShippingMethodAndRecollectsTotals(): void
@@ -103,14 +104,13 @@ class CheckoutReconcilerTest extends TestCase
         ));
         $quote->expects($this->once())->method('setData')->with('customer_email', 'jane@example.com');
 
-        $result = $this->reconciler([
+        $this->reconciler([
             'checkout_status' => 'confirmed',
             'merchant' => ['checkout_variant' => 'express'],
             'shipping' => ['shipping_type' => 'flatrate_flatrate'] + self::SHIPPING,
             'billing' => ['email' => 'jane@example.com'] + self::SHIPPING,
         ], $calculator)->reconcile($quote, 'tok', 'USA');
 
-        $this->assertTrue($result);
         $this->assertSame('flatrate_flatrate', $setData['shipping_method'] ?? null);
     }
 
@@ -131,7 +131,7 @@ class CheckoutReconcilerTest extends TestCase
                 && $d['country_id'] === 'US'
         ));
 
-        $result = $this->reconciler([
+        $this->reconciler([
             'checkout_status' => 'confirmed',
             'merchant' => ['checkout_variant' => 'express'],
             'shipping' => ['name' => [], 'shipping_type' => 'tablerate_bestway'] + self::SHIPPING,
@@ -142,7 +142,6 @@ class CheckoutReconcilerTest extends TestCase
             ],
         ], $calculator)->reconcile($quote, 'tok', 'USA');
 
-        $this->assertTrue($result);
         // The option the shopper chose in Affirm is the one applied to the quote
         $this->assertSame('tablerate_bestway', $setData['shipping_method'] ?? null);
     }
