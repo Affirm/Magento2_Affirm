@@ -46,7 +46,8 @@ class CheckoutReconciler
      * @param \Magento\Quote\Model\Quote $quote
      * @param string $token
      * @param string $countryCode Affirm country code (USA / CAN)
-     * @return bool True when the quote was reconciled (Express checkout), false for a standard checkout
+     * @return void The quote is changed only for an Express checkout. A standard checkout is left alone: it
+     *              reaches this when Express is enabled, because both come back through the same confirmation.
      * @throws LocalizedException
      */
     public function reconcile($quote, $token, $countryCode)
@@ -55,7 +56,7 @@ class CheckoutReconciler
         // Affirm marks Express checkouts as merchant.checkout_variant in the read-checkout response
         $variant = $checkout['merchant']['checkout_variant'] ?? ($checkout['checkout_variant'] ?? null);
         if ($variant !== self::VARIANT_EXPRESS) {
-            return false;
+            return;
         }
 
         $shipping = $checkout['shipping'] ?? [];
@@ -71,7 +72,6 @@ class CheckoutReconciler
         $quote->setTotalsCollectedFlag(false);
         $quote->collectTotals();
         $this->logTotals($quote, $checkout);
-        return true;
     }
 
     /**
