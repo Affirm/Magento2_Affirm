@@ -143,6 +143,30 @@ class CheckoutReconcilerTest extends TestCase
 
         // The option the shopper chose in Affirm is the one applied to the quote
         $this->assertSame('tablerate_bestway', $setData['shipping_method'] ?? null);
+        // Affirm puts the phone under billing only, so the shipping address takes it from there
+        $this->assertSame('+1-317-522-4242', $setData['telephone'] ?? null);
+    }
+
+    public function testShippingPhoneIsKeptWhenAffirmReturnsOne(): void
+    {
+        [$quote, $shipping] = $this->quote();
+        $setData = [];
+        $shipping->method('setData')->willReturnCallback(
+            function ($key, $value = null) use (&$setData, $shipping) {
+                $setData[$key] = $value;
+                return $shipping;
+            }
+        );
+
+        $this->reconciler([
+            'checkout_status' => 'confirmed',
+            'merchant' => ['checkout_variant' => 'express'],
+            'shipping' => ['phone_number' => '+1-555-000-1111', 'shipping_type' => 'flatrate_flatrate']
+                + self::SHIPPING,
+            'billing' => ['phone_number' => '+1-317-522-4242'] + self::SHIPPING,
+        ], $this->calculator())->reconcile($quote, 'tok', 'USA');
+
+        $this->assertSame('+1-555-000-1111', $setData['telephone'] ?? null);
     }
 
     public function testUnusableShippingAddressThrowsWithTheCalculatorsMessage(): void
