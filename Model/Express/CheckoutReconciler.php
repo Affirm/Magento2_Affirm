@@ -200,6 +200,11 @@ class CheckoutReconciler
         $address = $quote->getShippingAddress();
         // Affirm can return an empty shipping name; the billing name is the shopper's name then
         $address->addData($this->nameFields($shipping, $checkout['billing'] ?? []));
+        // Affirm's Express response puts the shopper's phone under billing; use it when shipping has none
+        $phone = $shipping['phone_number'] ?? ($checkout['billing']['phone_number'] ?? null);
+        if (!empty($phone)) {
+            $address->setData('telephone', $phone);
+        }
 
         // Affirm returns the option the shopper chose as shipping.shipping_type: the Magento rate code
         // (<carrier>_<method>) that our shipping-totals callback sent for that option.
