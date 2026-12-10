@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
@@ -21,6 +22,9 @@ class ConfigExpressCheckoutTest extends TestCase
     private const MINICART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_minicart';
     private const LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/minicart_layout';
     private const STYLE_PATH = 'payment/affirm_gateway/express_checkout/minicart_style';
+    private const CART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_cart';
+    private const CART_LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/cart_layout';
+    private const CART_STYLE_PATH = 'payment/affirm_gateway/express_checkout/cart_style';
     private const WEBSITE_ID = 3;
 
     /**
@@ -212,6 +216,52 @@ class ConfigExpressCheckoutTest extends TestCase
         return ['not set' => [null], 'empty' => [''], 'removed style' => ['sparkles']];
     }
 
+    #[DataProvider('cartStyles')]
+    public function testBlankCartLayoutFollowsTheSelectedStyle(string $style, string $file): void
+    {
+        $config = $this->config([self::CART_STYLE_PATH => $style]);
+
+        $this->assertSame(
+            rtrim((string)file_get_contents(dirname(__DIR__, 3) . '/etc/express_checkout/' . $file)),
+            $config->getExpressCheckoutCartLayout()
+        );
+    }
+
+    public static function cartStyles(): array
+    {
+        return [
+            'as low as' => [CartLayout::STYLE_AS_LOW_AS, 'cart_layout_as_low_as.html'],
+            'check out with' => [CartLayout::STYLE_CHECK_OUT_WITH, 'cart_layout.html'],
+            'buy now' => [CartLayout::STYLE_BUY_NOW, 'cart_layout_buy_now.html'],
+        ];
+    }
+
+    public function testEachCartStyleHasItsOwnMarkup(): void
+    {
+        $layouts = array_map([CartLayout::class, 'getDefaultLayout'], array_keys(CartLayout::STYLE_FILES));
+
+        $this->assertCount(3, array_unique($layouts));
+    }
+
+    #[DataProvider('unknownStyles')]
+    public function testUnknownCartStyleGivesCheckOutWith(?string $stored): void
+    {
+        $config = $this->config([self::CART_STYLE_PATH => $stored]);
+
+        $this->assertSame(CartLayout::STYLE_CHECK_OUT_WITH, $config->getExpressCheckoutCartStyle());
+        $this->assertSame(CartLayout::getDefaultLayout(), $config->getExpressCheckoutCartLayout());
+    }
+
+    public function testConfiguredCartLayoutWinsOverTheSelectedStyle(): void
+    {
+        $config = $this->config([
+            self::CART_STYLE_PATH => CartLayout::STYLE_BUY_NOW,
+            self::CART_LAYOUT_PATH => "  <div>mine</div>\n"
+        ]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutCartLayout());
+    }
+
     public function testConfiguredMinicartLayoutWinsOverTheSelectedStyle(): void
     {
         $config = $this->config([
@@ -288,5 +338,52 @@ class ConfigExpressCheckoutTest extends TestCase
         ], $logger);
 
         $this->assertFalse($config->isExpressCheckoutMinicartActive());
+    }
+
+    public function testCartActiveWhenExpressIsActiveAndTheCartButtonIsEnabled(): void
+    {
+        // The config() helper fails the test if the flag is read without the website id
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::CART_PATH => '1',
+        ]);
+
+        $this->assertTrue($config->isExpressCheckoutCartActive());
+    }
+
+    public function testCartNotActiveWhenItsOwnSettingIsOff(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::CART_PATH => '0',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutCartActive());
+    }
+
+    public function testCartNotActiveWhenExpressIsNotActive(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::CART_PATH => '1',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutCartActive());
+    }
+
+    public function testCartOffDoesNotWarnAboutAnInvalidCallbackUrl(): void
+    {
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->never())->method('warning');
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'http://callbacks.example.com/path',
+            self::CART_PATH => '0',
+        ], $logger);
+
+        $this->assertFalse($config->isExpressCheckoutCartActive());
     }
 }

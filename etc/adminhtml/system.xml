@@ -235,9 +235,18 @@
                             <field id="enable_express_checkout">1</field>
                         </depends>
                     </field>
-                    <field id="cart_layout" translate="label comment" type="textarea" sortOrder="19" showInDefault="1" showInWebsite="1" showInStore="0">
+                    <field id="cart_style" translate="label" type="radios" sortOrder="19" showInDefault="1" showInWebsite="1" showInStore="0">
+                        <label>Shopping Cart button style</label>
+                        <frontend_model>Astound\Affirm\Block\System\Config\Form\Field\CartButtonStyle</frontend_model>
+                        <source_model>Astound\Affirm\Model\Adminhtml\Source\CartButtonStyle</source_model>
+                        <depends>
+                            <field id="enable_express_checkout">1</field>
+                            <field id="enable_express_checkout_cart">1</field>
+                        </depends>
+                    </field>
+                    <field id="cart_layout" translate="label comment" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Shopping Cart layout</label>
-                        <comment>Markup for the Affirm Express Checkout button in the shopping cart page. Leave empty to use the default.</comment>
+                        <comment>Markup for the Affirm Express Checkout button in the shopping cart page. It shows the markup of the style selected above; change it to customise the button.</comment>
                         <backend_model>Astound\Affirm\Model\Config\Backend\CartLayout</backend_model>
                         <depends>
                             <field id="enable_express_checkout">1</field>
