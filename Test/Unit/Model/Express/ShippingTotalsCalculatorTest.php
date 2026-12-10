@@ -99,6 +99,14 @@ class ShippingTotalsCalculatorTest extends TestCase
         );
     }
 
+    /**
+     * A billing address that keeps what is set on it, like the quote's own
+     */
+    private function billingAddress(): Address
+    {
+        return $this->getMockBuilder(Address::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+    }
+
     private function quote(
         string $allowedCountries = 'US,CA',
         array $rates = [],
@@ -125,6 +133,7 @@ class ShippingTotalsCalculatorTest extends TestCase
             });
         }
         $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getBillingAddress')->willReturn($this->billingAddress());
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn($items);
         return $quote;
@@ -213,6 +222,28 @@ class ShippingTotalsCalculatorTest extends TestCase
         $this->assertAddressIs($stored, $quote);
     }
 
+    public function testBillingAddressIsTheShippingAddressDuringTheCalculationAndRestoredAfterwards()
+    {
+        $rates = [new DataObject(['carrier' => 'flatrate', 'method' => 'flatrate', 'carrier_title' => 'Flat Rate'])];
+        $quote = $this->quote('US,CA', $rates);
+        $billing = $quote->getBillingAddress();
+        $billing->addData(['city' => 'Toronto', 'postcode' => 'M5V 1A1', 'country_id' => 'CA', 'region_id' => 74]);
+        $seen = [];
+        $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $billing, &$seen) {
+            $seen[] = [$billing->getData('city'), $billing->getData('postcode'), $billing->getData('region_id')];
+            return $quote;
+        });
+
+        $this->calculator()->calculate($quote, $this->shipping(), 'USD');
+
+        $this->assertNotEmpty($seen);
+        // Collected on Affirm's address, so tax based on the billing address agrees with the shipping one; the last
+        // collection is the restore and sees the shopper's own billing address again
+        $this->assertSame($seen[0], [$this->shipping()->getCity(), $this->shipping()->getZipcode(), $seen[0][2]]);
+        $this->assertSame(['Toronto', 'M5V 1A1', 74], end($seen));
+        $this->assertSame('Toronto', $billing->getData('city'));
+    }
+
     public function testShoppersAddressIsRestoredWhenTheCalculationFails()
     {
         // No rates for Affirm's address: the calculation stops after Affirm's address was written onto the quote
@@ -283,7 +314,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         // Only the collection and what it reaches is mocked: the coupon code and the other magic accessors are real
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getBillingAddress', 'getStore', 'getAllItems'])
             ->getMock();
         $quote->method('collectTotals')->willReturnCallback(
             function () use ($quote, $address, $validMethods, $appliedCoupons) {
@@ -295,6 +326,7 @@ class ShippingTotalsCalculatorTest extends TestCase
             }
         );
         $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getBillingAddress')->willReturn($this->billingAddress());
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn([]);
         $quote->setCouponCode($couponCode);
@@ -351,13 +383,14 @@ class ShippingTotalsCalculatorTest extends TestCase
         // Real magic getters and setters: the collection is the only thing mocked
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getBillingAddress', 'getStore', 'getAllItems'])
             ->getMock();
         $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
             $quote->setData('base_subtotal_with_discount', $address->getPostcode() === '94105' ? 645.59 : 806.99);
             return $quote;
         });
         $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getBillingAddress')->willReturn($this->billingAddress());
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn([]);
 
@@ -407,7 +440,7 @@ class ShippingTotalsCalculatorTest extends TestCase
         $store->method('getConfig')->willReturn('US,CA');
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getBillingAddress', 'getStore', 'getAllItems'])
             ->getMock();
         $quote->method('collectTotals')->willReturnCallback(function () use ($quote, $address) {
             $quote->setData('base_subtotal_with_discount', 86.0);
@@ -415,6 +448,7 @@ class ShippingTotalsCalculatorTest extends TestCase
             return $quote;
         });
         $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getBillingAddress')->willReturn($this->billingAddress());
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn([]);
 
@@ -444,10 +478,11 @@ class ShippingTotalsCalculatorTest extends TestCase
         $store->method('getConfig')->willReturn('US,CA');
         $quote = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getStore', 'getAllItems'])
+            ->onlyMethods(['collectTotals', 'getShippingAddress', 'getBillingAddress', 'getStore', 'getAllItems'])
             ->getMock();
         $quote->method('collectTotals')->willReturn($quote);
         $quote->method('getShippingAddress')->willReturn($address);
+        $quote->method('getBillingAddress')->willReturn($this->billingAddress());
         $quote->method('getStore')->willReturn($store);
         $quote->method('getAllItems')->willReturn([]);
         $quote->setData([
