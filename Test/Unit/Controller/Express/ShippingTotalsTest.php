@@ -114,6 +114,7 @@ class ShippingTotalsTest extends TestCase
 
         return new class($address, $store, $items) extends DataObject {
             private $address;
+            private $billing;
             private $store;
             private $items;
 
@@ -128,6 +129,11 @@ class ShippingTotalsTest extends TestCase
             public function getShippingAddress()
             {
                 return $this->address;
+            }
+
+            public function getBillingAddress()
+            {
+                return $this->billing ?? $this->billing = new DataObject();
             }
 
             public function getStore()
