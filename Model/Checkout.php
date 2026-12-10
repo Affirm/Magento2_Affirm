@@ -173,9 +173,9 @@ class Checkout
             // Express: the shopper picked address and shipping inside Affirm, so rebuild the quote from
             // Affirm's checkout before totals are final. No-op for standard checkouts.
             $this->expressReconciler->reconcile(
-                $this->quote,
-                $token,
-                $this->getCountryCodeByCurrency($this->quote->getQuoteCurrencyCode())[1]
+                quote: $this->quote,
+                token: $token,
+                countryCode: $this->getCountryCodeByCurrency($this->quote->getQuoteCurrencyCode())[1]
             );
         }
         if ($this->getCheckoutMethod() == \Magento\Checkout\Model\Type\Onepage::METHOD_GUEST) {
