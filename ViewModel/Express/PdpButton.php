@@ -64,7 +64,7 @@ class PdpButton implements ArgumentInterface
                             'affirm-express-pdp' => [
                                 'component' => 'Astound_Affirm/js/view/express-button',
                                 'location' => 'pdp',
-                                'expressConfig' => $config + ['productId' => (int)$product->getId()]
+                                'expressConfig' => $config + ['sku' => (string)$product->getSku()]
                             ]
                         ]
                     ]

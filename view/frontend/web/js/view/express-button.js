@@ -157,8 +157,76 @@ define([
         },
 
         /**
-         * The server call that starts the checkout. On the product page it sends the product form (quantity and
-         * options) and the server buys only that product; elsewhere it starts from the shopper's cart.
+         * The item the cart API takes (sku, qty and product_option) for what the shopper chose in the product form:
+         * super_attribute[id] is a configurable option, bundle_option[id] and bundle_option_qty[id] a bundle's, and
+         * options[id] a custom option (a list of values for a checkbox or a multiple select).
+         *
+         * @param {jQuery} form
+         * @param {String} sku
+         * @return {Object}
+         */
+        getCartItem: function (form, sku) {
+            var item = {sku: sku, qty: 1};
+            var configurable = [];
+            var bundle = {};
+            var custom = {};
+            var extension = {};
+            var bundleOptions = [];
+            var customOptions = [];
+
+            $.each(form.serializeArray(), function (index, field) {
+                var name = field.name;
+                var value = field.value;
+                var match;
+
+                if (name === 'qty') {
+                    item.qty = parseFloat(value) || 0;
+                } else if ((match = name.match(/^super_attribute\[(\d+)\]$/)) && value !== '') {
+                    configurable.push({option_id: parseInt(match[1], 10), option_value: parseInt(value, 10)});
+                } else if ((match = name.match(/^bundle_option\[(\d+)\](\[\])?$/)) && value !== '') {
+                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
+                    bundle[match[1]].selections.push(parseInt(value, 10));
+                } else if ((match = name.match(/^bundle_option_qty\[(\d+)\]$/))) {
+                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
+                    bundle[match[1]].qty = parseFloat(value) || 1;
+                } else if ((match = name.match(/^options\[(\d+)\](\[\])?$/)) && value !== '') {
+                    custom[match[1]] = custom[match[1]] !== undefined ? custom[match[1]] + ',' + value : value;
+                }
+            });
+
+            $.each(bundle, function (optionId, option) {
+                if (option.selections.length) {
+                    bundleOptions.push({
+                        option_id: parseInt(optionId, 10),
+                        option_qty: option.qty,
+                        option_selections: option.selections
+                    });
+                }
+            });
+            $.each(custom, function (optionId, value) {
+                customOptions.push({option_id: parseInt(optionId, 10), option_value: value});
+            });
+
+            if (configurable.length) {
+                extension.configurable_item_options = configurable;
+            }
+            if (bundleOptions.length) {
+                extension.bundle_options = bundleOptions;
+            }
+            if (customOptions.length) {
+                extension.custom_options = customOptions;
+            }
+            if (!$.isEmptyObject(extension)) {
+                item.product_option = {extension_attributes: extension};
+            }
+
+            return item;
+        },
+
+        /**
+         * The server call that starts the checkout. On the product page it sends the item the shopper chose in the
+         * product form (quantity and options) and the server buys only that product; elsewhere it starts from the
+         * shopper's cart.
          *
          * @return {jqXHR|null} null when the product form is missing or not valid; Magento shows the messages of an
          *     invalid form
@@ -189,7 +257,7 @@ define([
 
             return storage.post(
                 url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit'),
-                JSON.stringify({productId: expressConfig.productId, formData: form.serialize()})
+                JSON.stringify({cartItem: this.getCartItem(form, expressConfig.sku)})
             );
         },
 
