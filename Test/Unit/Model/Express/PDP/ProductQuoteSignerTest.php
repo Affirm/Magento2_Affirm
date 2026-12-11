@@ -1,7 +1,7 @@
 <?php
-namespace Astound\Affirm\Test\Unit\Model\Express;
+namespace Astound\Affirm\Test\Unit\Model\Express\PDP;
 
-use Astound\Affirm\Model\Express\ProductQuoteSigner;
+use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
 use Magento\Framework\Encryption\EncryptorInterface;
 use PHPUnit\Framework\TestCase;
 

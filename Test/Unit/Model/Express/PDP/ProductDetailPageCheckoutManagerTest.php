@@ -1,11 +1,11 @@
 <?php
-namespace Astound\Affirm\Test\Unit\Model\Express;
+namespace Astound\Affirm\Test\Unit\Model\Express\PDP;
 
 use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
-use Astound\Affirm\Model\Express\ProductDetailPageCheckoutManager;
-use Astound\Affirm\Model\Express\ProductQuoteSigner;
-use Astound\Affirm\Model\Express\ProductSupport;
+use Astound\Affirm\Model\Express\PDP\ProductDetailPageCheckoutManager;
+use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
+use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Customer\Model\Session as CustomerSession;

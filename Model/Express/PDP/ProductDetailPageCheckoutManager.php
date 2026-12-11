@@ -1,5 +1,5 @@
 <?php
-namespace Astound\Affirm\Model\Express;
+namespace Astound\Affirm\Model\Express\PDP;
 
 use Astound\Affirm\Api\ExpressProductCheckoutInterface;
 use Astound\Affirm\Model\AffirmCheckoutManager;

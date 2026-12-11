@@ -3,7 +3,7 @@ namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Model\Checkout;
-use Astound\Affirm\Model\Express\ProductQuoteSigner;
+use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Redirect;
