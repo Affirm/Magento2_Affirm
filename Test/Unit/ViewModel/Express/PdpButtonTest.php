@@ -3,7 +3,7 @@ namespace Astound\Affirm\Test\Unit\ViewModel\Express;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\ButtonConfig;
-use Astound\Affirm\Model\Express\ProductSupport;
+use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Astound\Affirm\ViewModel\Express\PdpButton;
 use Magento\Catalog\Model\Product;
 use PHPUnit\Framework\TestCase;
