@@ -4,7 +4,7 @@ namespace Astound\Affirm\ViewModel\Express;
 
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\ButtonConfig;
-use Astound\Affirm\Model\Express\ProductSupport;
+use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
