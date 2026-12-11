@@ -37,6 +37,7 @@
         <resources>
             <resource id="Magento_Backend::admin">
                 <resource id="Magento_Backend::stores">
+                    <resource id="Astound_Affirm::logs" title="Affirm Error Logs" sortOrder="165"/>
                     <resource id="Magento_Backend::stores_settings">
                         <resource id="Magento_Config::config" title="Configuration" sortOrder="20">
                             <resource id="Astound_Affirm::configuration" title="Affirm promo configuration" sortOrder="160" />
