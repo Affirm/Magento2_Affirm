@@ -299,10 +299,10 @@ class Checkout
     {
         if ($token) {
             $payment = $this->quote->getPayment();
-            // Express starts from the cart and skips the payment step, so no method is set on the quote yet
-            if (!$payment->getMethod()) {
-                $payment->setMethod(ConfigProvider::CODE);
-            }
+            // Express starts from the cart and skips the payment step. Magento can have saved another method on
+            // the quote earlier (Check / Money Order after an attempt that failed), which would place an offline
+            // order without Affirm's authorization. This runs only for Affirm's confirmation, so it is always Affirm.
+            $payment->setMethod(ConfigProvider::CODE);
             $payment->setAdditionalInformation('checkout_token', $token);
             $quoteCurrencyCode = $payment->getQuote()->getCurrency()->getQuoteCurrencyCode();
             $countryCode = $this->getCountryCodeByCurrency($quoteCurrencyCode);
