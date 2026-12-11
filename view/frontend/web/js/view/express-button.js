@@ -168,7 +168,7 @@ define([
             }
 
             return storage.post(
-                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/express/product-init'),
+                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit'),
                 JSON.stringify({productId: expressConfig.productId, formData: form.serialize()})
             );
         },
