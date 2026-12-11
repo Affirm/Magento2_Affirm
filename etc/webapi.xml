@@ -40,7 +40,7 @@
             <resource ref="anonymous" />
         </resources>
     </route>
-    <route url="/V1/affirm/express/product-init" method="POST">
+    <route url="/V1/affirm/checkout/express/PDPCheckoutInit" method="POST">
         <service class="Astound\Affirm\Api\ExpressProductCheckoutInterface" method="initProductCheckout"/>
         <resources>
             <resource ref="anonymous" />
