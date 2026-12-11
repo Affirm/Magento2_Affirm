@@ -163,6 +163,10 @@ class ClientService implements ClientInterface
         } catch (\Exception $e) {
             $log['error'] = $e->getMessage();
             $this->logger->debug($log);
+            $this->affirmLogger->error(
+                'Affirm API request failed: ' . $e->getMessage(),
+                ['uri' => $requestUri, 'method' => $transferObject->getMethod()]
+            );
             
             // Get transaction step
             if (strpos($transferObject->getUri(), $this->action::API_CHECKOUT_PATH) !== false) {

@@ -70,7 +70,7 @@ class PaymentActionsValidatorCaptureFailVoid extends PaymentActionsValidator
         $this->affirmLogger->debug('Astound\Affirm\Gateway\Validator\Client\PaymentActionsValidator:validate', array('LAST_INVOICE_AMOUNT not set'));
         
         if (!$validationResult) {
-            $this->affirmLogger->debug('Astound\Affirm\Gateway\Validator\Client\PaymentActionsValidator:validate', array('Affirm API Failed'));
+            $this->affirmLogger->error('Affirm API call failed; transaction voided', ['validator' => __METHOD__]);
         }
         
         $errorMessages = [__('Transaction has been declined, please, try again later.')];

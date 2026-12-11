@@ -25,4 +25,21 @@
     </constraint>
     <constraint xsi:type="foreign" referenceId="AFFIRM_ATTR_RULE_ID_RULE_RULE_ID" table="astound_affirm_attribute" column="rule_id" referenceTable="astound_affirm_rule" referenceColumn="rule_id" onDelete="CASCADE"/>
   </table>
+  <table name="astound_affirm_log" resource="default" engine="innodb" comment="Affirm Error Log Table">
+    <column xsi:type="int" name="log_id" unsigned="true" nullable="false" identity="true" comment="Log ID"/>
+    <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
+    <column xsi:type="varchar" name="level" length="16" nullable="false" comment="Log Level"/>
+    <column xsi:type="text" name="message" nullable="false" comment="Message"/>
+    <column xsi:type="mediumtext" name="context" nullable="true" comment="Context (JSON)"/>
+    <column xsi:type="smallint" name="store_id" unsigned="true" nullable="true" comment="Store ID"/>
+    <constraint xsi:type="primary" referenceId="PRIMARY">
+      <column name="log_id"/>
+    </constraint>
+    <index referenceId="ASTOUND_AFFIRM_LOG_CREATED_AT" indexType="btree">
+      <column name="created_at"/>
+    </index>
+    <index referenceId="ASTOUND_AFFIRM_LOG_LEVEL" indexType="btree">
+      <column name="level"/>
+    </index>
+  </table>
 </schema>

@@ -150,6 +150,7 @@ class Edit
                 $log['response'] = json_decode($responseBody, true);
             } catch (\Exception $e) {
                 $log['error'] = $e->getMessage();
+                $this->logger->error('Affirm address update failed: ' . $e->getMessage(), ['source' => __METHOD__]);
             } finally {
                 $this->logger->debug('Astound\Affirm\Model\Plugin\Order\AddressSave\Edit::afterExecute', $log);
             }
