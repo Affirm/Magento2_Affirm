@@ -14,6 +14,7 @@ class PdpButtonTest extends TestCase
     {
         $product = $this->createMock(Product::class);
         $product->method('getId')->willReturn('12');
+        $product->method('getSku')->willReturn('widget');
         return $product;
     }
 
@@ -49,7 +50,7 @@ class PdpButtonTest extends TestCase
         $this->assertSame('Astound_Affirm/js/view/express-button', $component['component']);
         $this->assertSame('pdp', $component['location']);
         $this->assertSame(
-            ['pdpActive' => true, 'pdpLayout' => '<div>x</div>', 'productId' => 12],
+            ['pdpActive' => true, 'pdpLayout' => '<div>x</div>', 'sku' => 'widget'],
             $component['expressConfig']
         );
     }
