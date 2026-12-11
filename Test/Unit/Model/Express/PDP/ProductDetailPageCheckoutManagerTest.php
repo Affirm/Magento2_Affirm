@@ -14,7 +14,9 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Api\Data\CartItemInterface;
 use Magento\Quote\Model\Quote;
+use Magento\Quote\Model\Quote\Item\CartItemOptionsProcessor;
 use Magento\Quote\Model\QuoteFactory;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -22,8 +24,6 @@ use PHPUnit\Framework\TestCase;
 
 class ProductDetailPageCheckoutManagerTest extends TestCase
 {
-    private const FORM = 'form_key=abc&product=12&related_product=&qty=2&super_attribute%5B93%5D=52&options%5B4%5D=Gift';
-
     /** @var Quote|\PHPUnit\Framework\MockObject\MockObject */
     private $quote;
 
@@ -36,10 +36,25 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
     /** @var UrlInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $urlBuilder;
 
+    /** @var CartItemOptionsProcessor|\PHPUnit\Framework\MockObject\MockObject */
+    private $optionsProcessor;
+
+    /**
+     * The item as the cart API takes it
+     */
+    private function item(float $qty = 2.0, string $sku = 'widget'): CartItemInterface
+    {
+        $item = $this->createMock(CartItemInterface::class);
+        $item->method('getSku')->willReturn($sku);
+        $item->method('getQty')->willReturn($qty);
+        return $item;
+    }
+
     private function product(array $websiteIds = [1]): Product
     {
         $product = $this->createMock(Product::class);
         $product->method('getWebsiteIds')->willReturn($websiteIds);
+        $product->method('getTypeId')->willReturn('configurable');
         $product->method('getProductUrl')->willReturn('https://shop.example.com/widget.html');
         return $product;
     }
@@ -55,9 +70,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $productRepository = $this->createMock(ProductRepositoryInterface::class);
         if ($productExists) {
-            $productRepository->method('getById')->willReturn($product ?: $this->product());
+            $productRepository->method('get')->willReturn($product ?: $this->product());
         } else {
-            $productRepository->method('getById')->willThrowException(new NoSuchEntityException());
+            $productRepository->method('get')->willThrowException(new NoSuchEntityException());
         }
 
         $store = $this->createMock(StoreInterface::class);
@@ -81,6 +96,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $customerSession = $this->createMock(CustomerSession::class);
         $customerSession->method('getCustomerGroupId')->willReturn(2);
         $this->urlBuilder = $this->createMock(UrlInterface::class);
+        $this->optionsProcessor = $this->createMock(CartItemOptionsProcessor::class);
 
         return new ProductDetailPageCheckoutManager(
             $config,
@@ -92,7 +108,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $support,
             $signer,
             $customerSession,
-            $this->urlBuilder
+            $this->urlBuilder,
+            $this->optionsProcessor
         );
     }
 
@@ -102,7 +119,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $this->cartRepository->expects($this->never())->method('save');
 
         $this->expectException(LocalizedException::class);
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 
     public function testRefusesAProductThatDoesNotExist(): void
@@ -111,7 +128,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('not available');
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 
     public function testRefusesAProductTheButtonCannotBuy(): void
@@ -121,7 +138,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('cannot be bought');
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 
     public function testRefusesAProductOfAnotherWebsite(): void
@@ -130,7 +147,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('cannot be bought');
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 
     public function testRefusesAQuantityThatIsNotPositive(): void
@@ -140,7 +157,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('quantity');
-        $manager->initProductCheckout(12, 'qty=0');
+        $manager->initProductCheckout($this->item(0.0));
     }
 
     public function testPassesTheQuoteTextBackWhenTheProductCannotBeAdded(): void
@@ -152,12 +169,21 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('The requested qty is not available');
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 
-    public function testBuysOnlyTheFormsQuantityAndOptionsInAQuoteOfItsOwn(): void
+    public function testBuysOnlyTheItemsQuantityAndOptionsInAQuoteOfItsOwn(): void
     {
         $manager = $this->manager();
+        $item = $this->item();
+        // The options come from the cart item the way the cart API converts them
+        $this->optionsProcessor->expects($this->once())->method('getBuyRequest')
+            ->with('configurable', $item)
+            ->willReturn(new DataObject([
+                'qty' => 2.0,
+                'super_attribute' => ['93' => '52'],
+                'options' => ['4' => 'Gift']
+            ]));
         $this->quote->expects($this->once())->method('addProduct')->with(
             $this->isInstanceOf(Product::class),
             $this->callback(function (DataObject $request) {
@@ -186,7 +212,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             ['_secure' => true, '_query' => ['express_quote_id' => 77, 'express_quote_sig' => 'sig77']]
         )->willReturn('https://shop.example.com/affirm/payment/confirm?express_quote_id=77');
 
-        $result = json_decode($manager->initProductCheckout(12, self::FORM), true);
+        $result = json_decode($manager->initProductCheckout($item), true);
 
         // The quote is not the shopper's: a guest quote with the shopper's group so prices match the page
         $this->assertSame(['customer_group_id' => 2, 'customer_is_guest' => 1, 'is_active' => 1], $dataSet);
@@ -200,6 +226,30 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         );
     }
 
+    public function testAProductWithoutOptionsIsBoughtWithTheItemsQuantity(): void
+    {
+        $manager = $this->manager();
+        // The converter gives back the quantity alone when the item has no options
+        $this->optionsProcessor->method('getBuyRequest')->willReturn(3.0);
+        $this->quote->expects($this->once())->method('addProduct')->with(
+            $this->isInstanceOf(Product::class),
+            $this->callback(fn(DataObject $request) => $request->getData() === ['qty' => 3.0])
+        )->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+
+        $manager->initProductCheckout($this->item(3.0));
+    }
+
+    public function testRefusesAnItemWithoutASku(): void
+    {
+        $manager = $this->manager(true, null, true, false);
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('not available');
+        $manager->initProductCheckout($this->item(1.0, ''));
+    }
+
     public function testRefusesWhenCheckoutCameBackWithoutTheExpressObject(): void
     {
         $manager = $this->manager();
@@ -207,6 +257,6 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $this->checkoutManager->method('initCheckoutForQuote')->willReturn(json_encode(['currency' => 'USD']));
 
         $this->expectException(LocalizedException::class);
-        $manager->initProductCheckout(12, self::FORM);
+        $manager->initProductCheckout($this->item());
     }
 }

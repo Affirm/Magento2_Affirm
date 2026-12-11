@@ -66,11 +66,23 @@ class ProductSupportTest extends TestCase
         $this->assertFalse($support->isSupported($this->product('simple', false, true, false)));
     }
 
-    public function testAFileUploadOptionMakesItUnsupported(): void
+    #[DataProvider('unsupportedOptionTypes')]
+    public function testAnOptionTheItemCannotCarryMakesItUnsupported(string $optionType): void
     {
         $support = new ProductSupport();
 
-        $this->assertFalse($support->isSupported($this->product('simple', false, true, true, ['field', 'file'])));
-        $this->assertTrue($support->isSupported($this->product('simple', false, true, true, ['field', 'drop_down'])));
+        $this->assertFalse($support->isSupported($this->product('simple', false, true, true, ['field', $optionType])));
+    }
+
+    public static function unsupportedOptionTypes(): array
+    {
+        return ['file' => ['file'], 'date' => ['date'], 'date_time' => ['date_time'], 'time' => ['time']];
+    }
+
+    public function testTextAndSelectOptionsAreSupported(): void
+    {
+        $types = ['field', 'area', 'drop_down', 'radio', 'checkbox', 'multiple'];
+
+        $this->assertTrue((new ProductSupport())->isSupported($this->product('simple', false, true, true, $types)));
     }
 }

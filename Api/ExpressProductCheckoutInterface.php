@@ -13,10 +13,12 @@ interface ExpressProductCheckoutInterface
      * left as it is) and return the checkout object for Affirm, as AffirmCheckoutManagerInterface::initCheckout()
      * does, plus the confirmation and cancel URLs of this purchase in merchant_urls.
      *
-     * @param int $productId
-     * @param string $formData The product form as the page serialized it (name=value pairs joined by &)
+     * The item is the one the cart API takes: the product's sku, the quantity and, for the options, product_option
+     * with configurable_item_options, bundle_options or custom_options.
+     *
+     * @param \Magento\Quote\Api\Data\CartItemInterface $cartItem
      * @return string
      * @throws \Magento\Framework\Exception\LocalizedException
      */
-    public function initProductCheckout($productId, $formData);
+    public function initProductCheckout(\Magento\Quote\Api\Data\CartItemInterface $cartItem);
 }

@@ -9,11 +9,14 @@ use Magento\Catalog\Model\Product;
  */
 class ProductSupport
 {
-    /** Types whose options the product form posts in a shape Quote::addProduct() takes as it is */
+    /** Types whose options the cart item carries: configurable_item_options, bundle_options and custom_options */
     const TYPES = ['simple', 'configurable', 'bundle'];
 
-    /** Option type of a file upload; the file is posted with the add to cart form and cannot be sent here */
-    const FILE_OPTION_TYPE = 'file';
+    /**
+     * Custom option types the item cannot carry: a file is uploaded with the add to cart form, and a date or time
+     * is several fields that the cart item's custom_options (one value per option) cannot hold
+     */
+    const UNSUPPORTED_OPTION_TYPES = ['file', 'date', 'date_time', 'time'];
 
     /**
      * @param Product $product
@@ -28,7 +31,7 @@ class ProductSupport
             return false;
         }
         foreach ((array)$product->getOptions() as $option) {
-            if ($option->getType() === self::FILE_OPTION_TYPE) {
+            if (in_array($option->getType(), self::UNSUPPORTED_OPTION_TYPES, true)) {
                 return false;
             }
         }

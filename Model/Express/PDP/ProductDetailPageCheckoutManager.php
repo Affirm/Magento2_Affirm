@@ -11,6 +11,8 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Api\Data\CartItemInterface;
+use Magento\Quote\Model\Quote\Item\CartItemOptionsProcessor;
 use Magento\Quote\Model\QuoteFactory;
 use Magento\Store\Model\StoreManagerInterface;
 
@@ -21,9 +23,6 @@ use Magento\Store\Model\StoreManagerInterface;
  */
 class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterface
 {
-    /** Form fields the quote takes; the rest of the add to cart form (form_key, related products...) is dropped */
-    private const ARRAY_FIELDS = ['super_attribute', 'options', 'bundle_option', 'bundle_option_qty'];
-
     /** @var Config */
     private $config;
 
@@ -54,6 +53,9 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var UrlInterface */
     private $urlBuilder;
 
+    /** @var CartItemOptionsProcessor */
+    private $cartItemOptionsProcessor;
+
     /**
      * @param Config $config
      * @param ProductRepositoryInterface $productRepository
@@ -65,6 +67,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param ProductQuoteSigner $signer
      * @param CustomerSession $customerSession
      * @param UrlInterface $urlBuilder
+     * @param CartItemOptionsProcessor $cartItemOptionsProcessor
      */
     public function __construct(
         Config $config,
@@ -76,7 +79,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         ProductSupport $productSupport,
         ProductQuoteSigner $signer,
         CustomerSession $customerSession,
-        UrlInterface $urlBuilder
+        UrlInterface $urlBuilder,
+        CartItemOptionsProcessor $cartItemOptionsProcessor
     ) {
         $this->config = $config;
         $this->productRepository = $productRepository;
@@ -88,19 +92,20 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $this->signer = $signer;
         $this->customerSession = $customerSession;
         $this->urlBuilder = $urlBuilder;
+        $this->cartItemOptionsProcessor = $cartItemOptionsProcessor;
     }
 
     /**
      * @inheritdoc
      */
-    public function initProductCheckout($productId, $formData)
+    public function initProductCheckout(CartItemInterface $cartItem)
     {
         if (!$this->config->isExpressCheckoutPdpActive()) {
             throw new LocalizedException(__('Affirm Express Checkout is not available.'));
         }
         $store = $this->storeManager->getStore();
-        $product = $this->loadProduct($productId, $store);
-        $request = $this->buyRequest($formData);
+        $product = $this->loadProduct($cartItem->getSku(), $store);
+        $request = $this->buyRequest($product, $cartItem);
 
         $quote = $this->quoteFactory->create();
         $quote->setStoreId($store->getId());
@@ -144,15 +149,15 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     }
 
     /**
-     * @param mixed $productId
+     * @param string|null $sku
      * @param \Magento\Store\Api\Data\StoreInterface $store
      * @return \Magento\Catalog\Model\Product
      * @throws LocalizedException
      */
-    private function loadProduct($productId, $store)
+    private function loadProduct($sku, $store)
     {
         try {
-            $product = $this->productRepository->getById((int)$productId, false, $store->getId());
+            $product = $this->productRepository->get((string)$sku, false, $store->getId());
         } catch (NoSuchEntityException $e) {
             throw new LocalizedException(__('This product is not available.'));
         }
@@ -164,24 +169,24 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     }
 
     /**
-     * @param mixed $formData
-     * @return DataObject Quantity and options in the shape Quote::addProduct() takes
+     * The quantity and options of the item in the shape Quote::addProduct() takes, converted the way the cart API
+     * does it (CartItemPersister): configurable_item_options to super_attribute, bundle_options to bundle_option and
+     * bundle_option_qty, custom_options to options.
+     *
+     * @param \Magento\Catalog\Model\Product $product
+     * @param CartItemInterface $cartItem
+     * @return DataObject
      * @throws LocalizedException
      */
-    private function buyRequest($formData)
+    private function buyRequest($product, CartItemInterface $cartItem)
     {
-        $form = [];
-        parse_str((string)$formData, $form);
-        $qty = isset($form['qty']) && is_scalar($form['qty']) ? (float)$form['qty'] : 1.0;
-        if ($qty <= 0) {
+        $qty = $cartItem->getQty();
+        if (!is_numeric($qty) || $qty <= 0) {
             throw new LocalizedException(__('Please enter a valid quantity.'));
         }
-        $request = ['qty' => $qty];
-        foreach (self::ARRAY_FIELDS as $field) {
-            if (isset($form[$field]) && is_array($form[$field])) {
-                $request[$field] = $form[$field];
-            }
-        }
-        return new DataObject($request);
+        $request = $this->cartItemOptionsProcessor->getBuyRequest($product->getTypeId(), $cartItem);
+
+        // A product without options comes back as the quantity alone
+        return $request instanceof DataObject ? $request : new DataObject(['qty' => (float)$qty]);
     }
 }
