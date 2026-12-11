@@ -47,7 +47,7 @@ use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
-use Astound\Affirm\Model\Express\ProductQuoteSigner;
+use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
 
 
 /**

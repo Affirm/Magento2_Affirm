@@ -1,7 +1,7 @@
 <?php
-namespace Astound\Affirm\Test\Unit\Model\Express;
+namespace Astound\Affirm\Test\Unit\Model\Express\PDP;
 
-use Astound\Affirm\Model\Express\ProductSupport;
+use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Option;
 use PHPUnit\Framework\Attributes\DataProvider;
