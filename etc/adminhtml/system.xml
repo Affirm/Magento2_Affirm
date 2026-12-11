@@ -121,6 +121,18 @@
                         <field id="*/*/region">CA</field>
                     </depends>
                 </field>
+                <field id="api_url_override" translate="label comment" type="text" sortOrder="60" showInDefault="0" showInWebsite="0" showInStore="0">
+                    <label>API URL Override</label>
+                    <comment>Optional. Leave empty to use the default Affirm API. Used only in sandbox mode, for non-production test environments; it must be an https URL, and production mode always uses Affirm's API.</comment>
+                    <backend_model>Astound\Affirm\Model\Config\Backend\OverrideUrl</backend_model>
+                    <validate>validate-url</validate>
+                </field>
+                <field id="js_url_override" translate="label comment" type="text" sortOrder="61" showInDefault="0" showInWebsite="0" showInStore="0">
+                    <label>JS URL Override</label>
+                    <comment>Optional. Leave empty to use the default affirm.js. Used only in sandbox mode, for non-production test environments; it must be an https URL, and production mode always loads Affirm's script.</comment>
+                    <backend_model>Astound\Affirm\Model\Config\Backend\OverrideUrl</backend_model>
+                    <validate>validate-url</validate>
+                </field>
                 <field id="payment_action" translate="label" type="select" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="0">
                     <label>Payment Action</label>
                     <source_model>Astound\Affirm\Model\Adminhtml\Source\PaymentAction</source_model>

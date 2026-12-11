@@ -35,6 +35,7 @@
 
 namespace Astound\Affirm\Model;
 
+use Astound\Affirm\Model\Config\Backend\Url;
 use Magento\Payment\Model\Method\ConfigInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -70,6 +71,8 @@ class Config implements ConfigInterface
     const KEY_MINIMUM_ORDER_TOTAL = 'minimum_order_total';
     const KEY_MAXIMUM_ORDER_TOTAL = 'maximum_order_total';
     const KEY_SORT_ORDER = 'sort_order';
+    const KEY_API_URL_OVERRIDE = 'api_url_override';
+    const KEY_JS_URL_OVERRIDE = 'js_url_override';
     const API_URL_SANDBOX = 'https://api.global.sandbox.affirm.com';
     const API_URL_PRODUCTION = 'https://api.global.affirm.com';
     const JS_URL_SANDBOX = 'https://cdn1-sandbox.affirm.com/js/v2/affirm.js';
@@ -360,9 +363,56 @@ class Config implements ConfigInterface
      */
     public function getApiUrl()
     {
-        return ($this->getMode() == 'sandbox') ?
-            self::API_URL_SANDBOX :
-            self::API_URL_PRODUCTION;
+        return self::resolveApiUrl(
+            $this->getMode(),
+            $this->getValue(self::KEY_API_URL_OVERRIDE, $this->getCurrentStoreId())
+        );
+    }
+
+    /**
+     * The API host for a mode. A configured override is used only in sandbox mode and only when it is an https URL
+     * (a value that bypassed the admin validation is ignored), so production traffic, with its API keys, always goes
+     * to Affirm. The override is returned without a trailing slash, so a path can be appended to it.
+     *
+     * @param string $mode
+     * @param mixed $override
+     * @return string
+     */
+    public static function resolveApiUrl($mode, $override)
+    {
+        if ($mode === 'sandbox') {
+            $override = self::usableOverride($override);
+            return $override !== '' ? rtrim($override, '/') : self::API_URL_SANDBOX;
+        }
+        return self::API_URL_PRODUCTION;
+    }
+
+    /**
+     * The affirm.js URL for a mode; the override follows the same rules as for the API host.
+     *
+     * @param string $mode
+     * @param mixed $override
+     * @return string
+     */
+    public static function resolveScript($mode, $override)
+    {
+        if ($mode === 'sandbox') {
+            $override = self::usableOverride($override);
+            return $override !== '' ? $override : self::JS_URL_SANDBOX;
+        }
+        return self::JS_URL_PRODUCTION;
+    }
+
+    /**
+     * The trimmed override when it is a valid https URL, otherwise an empty string
+     *
+     * @param mixed $override
+     * @return string
+     */
+    private static function usableOverride($override)
+    {
+        $override = is_string($override) ? trim($override) : '';
+        return Url::isValidHttpsUrl($override) ? $override : '';
     }
 
     /**
@@ -372,9 +422,10 @@ class Config implements ConfigInterface
      */
     public function getScript()
     {
-        return ($this->getMode() == 'sandbox') ?
-            self::JS_URL_SANDBOX :
-            self::JS_URL_PRODUCTION;
+        return self::resolveScript(
+            $this->getMode(),
+            $this->getValue(self::KEY_JS_URL_OVERRIDE, $this->getCurrentStoreId())
+        );
     }
 
     /**
@@ -762,11 +813,16 @@ class Config implements ConfigInterface
     /**
      * Get checkout flow type
      *
+     * Lowercased because affirm.js only accepts 'modal', 'popup' or 'redirect' as the widget mode and throws on anything
+     * else (for example the 'Modal' the extension used to ship as its default), which silently breaks the checkout.
+     *
      * @return mixed
      */
     public function getCheckoutFlowType()
     {
-        return $this->getConfigData('checkout_flow_type');
+        $flowType = $this->getConfigData('checkout_flow_type');
+
+        return is_string($flowType) ? strtolower(trim($flowType)) : $flowType;
     }
 
     /**
