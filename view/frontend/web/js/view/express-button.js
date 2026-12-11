@@ -145,10 +145,23 @@ define([
         },
 
         /**
+         * The product form: the one the button is printed in, then Magento's own by id. A bundle's button is
+         * printed outside the form, which the id finds.
+         *
+         * @return {jQuery} Empty when the page has no product form
+         */
+        getProductForm: function () {
+            var form = $('#affirm-express-pdp').closest('form');
+
+            return form.length ? form : $('#product_addtocart_form');
+        },
+
+        /**
          * The server call that starts the checkout. On the product page it sends the product form (quantity and
          * options) and the server buys only that product; elsewhere it starts from the shopper's cart.
          *
-         * @return {jqXHR|null} null when the product form is not valid; Magento shows its messages
+         * @return {jqXHR|null} null when the product form is missing or not valid; Magento shows the messages of an
+         *     invalid form
          */
         initCheckout: function () {
             var expressConfig = this.getExpressConfig();
@@ -160,8 +173,15 @@ define([
                     JSON.stringify({express: true})
                 );
             }
-            form = $('#product_addtocart_form');
-            if (form.length && !form.valid()) {
+            form = this.getProductForm();
+            if (!form.length) {
+                // Without it the server would buy one of the product with none of the chosen options
+                console.error(LOG_PREFIX, 'the product form was not found, so the checkout was not started');
+                this.showError();
+
+                return null;
+            }
+            if (!form.valid()) {
                 console.warn(LOG_PREFIX, 'the product form is not valid, so the checkout was not started');
 
                 return null;

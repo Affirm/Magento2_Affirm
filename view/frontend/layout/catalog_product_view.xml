@@ -47,6 +47,15 @@
                 </arguments>
             </block>
         </referenceBlock>
+        <!-- Products with options (configurable, custom options) print their add to cart row from this block instead
+             of product.info.addtocart; the two are never both on a page -->
+        <referenceBlock name="product.info.addtocart.additional">
+            <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button.additional" template="Astound_Affirm::product/express-button.phtml" before="-">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
         <referenceBlock name="product.info.form.options">
             <block class="Astound\Affirm\Block\Promotion\Banners" name="bml.right.banner.top1" template="Astound_Affirm::promotion/bml.phtml" after="-">
                 <arguments>
