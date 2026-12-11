@@ -3,7 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
-use Astound\Affirm\Model\Express\ProductCheckoutManager;
+use Astound\Affirm\Model\Express\ProductDetailPageCheckoutManager;
 use Astound\Affirm\Model\Express\ProductQuoteSigner;
 use Astound\Affirm\Model\Express\ProductSupport;
 use Magento\Catalog\Api\ProductRepositoryInterface;
@@ -20,7 +20,7 @@ use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 
-class ProductCheckoutManagerTest extends TestCase
+class ProductDetailPageCheckoutManagerTest extends TestCase
 {
     private const FORM = 'form_key=abc&product=12&related_product=&qty=2&super_attribute%5B93%5D=52&options%5B4%5D=Gift';
 
@@ -49,7 +49,7 @@ class ProductCheckoutManagerTest extends TestCase
         ?Product $product = null,
         bool $supported = true,
         bool $productExists = true
-    ): ProductCheckoutManager {
+    ): ProductDetailPageCheckoutManager {
         $config = $this->createMock(Config::class);
         $config->method('isExpressCheckoutPdpActive')->willReturn($active);
 
@@ -82,7 +82,7 @@ class ProductCheckoutManagerTest extends TestCase
         $customerSession->method('getCustomerGroupId')->willReturn(2);
         $this->urlBuilder = $this->createMock(UrlInterface::class);
 
-        return new ProductCheckoutManager(
+        return new ProductDetailPageCheckoutManager(
             $config,
             $productRepository,
             $storeManager,
