@@ -19,7 +19,7 @@ use Magento\Store\Model\StoreManagerInterface;
  * session, so the shopper's cart is left alone and only this product is bought. Affirm's callbacks find the quote by
  * its reserved order id, and the confirmation URL carries its signed id (see ProductQuoteSigner).
  */
-class ProductCheckoutManager implements ExpressProductCheckoutInterface
+class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterface
 {
     /** Form fields the quote takes; the rest of the add to cart form (form_key, related products...) is dropped */
     private const ARRAY_FIELDS = ['super_attribute', 'options', 'bundle_option', 'bundle_option_qty'];

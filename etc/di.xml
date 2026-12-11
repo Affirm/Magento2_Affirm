@@ -12,7 +12,7 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
 
     <preference for="Astound\Affirm\Api\AffirmCheckoutManagerInterface" type="Astound\Affirm\Model\AffirmCheckoutManager" />
-    <preference for="Astound\Affirm\Api\ExpressProductCheckoutInterface" type="Astound\Affirm\Model\Express\ProductCheckoutManager" />
+    <preference for="Astound\Affirm\Api\ExpressProductCheckoutInterface" type="Astound\Affirm\Model\Express\ProductDetailPageCheckoutManager" />
     <preference for="Astound\Affirm\Api\CheckoutPaymentManagerInterface" type="Astound\Affirm\Model\CheckoutPaymentManager" />
     <preference for="Astound\Affirm\Api\GiftWrapManagerInterface" type="Astound\Affirm\Model\GiftWrapManager" />
     <preference for="Astound\Affirm\Api\InlineCheckoutInterface" type="Astound\Affirm\Model\InlineCheckout" />
