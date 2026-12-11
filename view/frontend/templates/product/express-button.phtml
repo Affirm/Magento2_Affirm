@@ -1,0 +1,18 @@
+<?php
+/**
+ * Affirm Express Checkout button on the product page. Reuses the minicart express-button component; its config
+ * comes from the page's own view model. Nothing is rendered when "Enable button on Product Page" is off, the
+ * product cannot be bought with the button, or the config cannot be built.
+ *
+ * @var \Magento\Catalog\Block\Product\View $block
+ * @var \Astound\Affirm\ViewModel\Express\PdpButton $viewModel
+ */
+$viewModel = $block->getData('view_model');
+$init = $viewModel->getInitJson($block->getProduct());
+?>
+<?php if ($init !== ''): ?>
+<div id="affirm-express-pdp" class="affirm-express-pdp" data-bind="scope: 'affirm-express-pdp'">
+    <!-- ko template: getTemplate() --><!-- /ko -->
+</div>
+<script type="text/x-magento-init"><?= /* @noEscape */ $init ?></script>
+<?php endif; ?>

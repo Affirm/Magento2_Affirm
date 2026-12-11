@@ -196,3 +196,58 @@
     font-size: 1.2rem;
     margin: 6px 0 0;
 }
+
+/*
+ * Product page: "Buy now with Affirm" in the Add to Cart row, the same height and half of the width each.
+ * The add to cart block prints it after the Add to Cart button, inside the same ".actions" element.
+ */
+.box-tocart .actions:has(> .affirm-express-pdp) {
+    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > .action.tocart,
+.box-tocart .actions:has(> .affirm-express-pdp) > .affirm-express-pdp {
+    flex: 1 1 140px;
+    margin: 0;
+    min-width: 0;
+}
+
+.affirm-express-pdp {
+    display: flex;
+}
+
+.affirm-express-pdp .affirm-express-checkout-pdp {
+    display: flex;
+    flex: 1;
+    margin: 0;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button {
+    background: #1a1160;
+    border-radius: 2px;
+    flex: 1;
+    gap: 4px;
+    height: auto;
+    min-height: 40px;
+    padding: 0 17px;
+    width: auto;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button:hover,
+.affirm-express-checkout-pdp .affirm-express-checkout-button:focus {
+    background: #1a1160;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button img {
+    height: 21px;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-text {
+    color: #fff;
+    font-size: 1.6rem;
+    font-weight: 600;
+}
