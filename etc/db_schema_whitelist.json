@@ -27,5 +27,22 @@
             "PRIMARY": true,
             "ASTOUND_AFFIRM_ATTRIBUTE_RULE_ID_ASTOUND_AFFIRM_RULE_RULE_ID": true
         }
+    },
+    "astound_affirm_log": {
+        "column": {
+            "log_id": true,
+            "created_at": true,
+            "level": true,
+            "message": true,
+            "context": true,
+            "store_id": true
+        },
+        "index": {
+            "ASTOUND_AFFIRM_LOG_CREATED_AT": true,
+            "ASTOUND_AFFIRM_LOG_LEVEL": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
     }
 }
