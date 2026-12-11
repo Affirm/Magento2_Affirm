@@ -332,6 +332,28 @@
             <argument name="name" xsi:type="string">AffirmDebugLogger</argument>
             <argument name="handlers"  xsi:type="array">
                 <item name="system" xsi:type="object">Astound\Affirm\Logger\Handler</item>
+                <item name="db" xsi:type="object">Astound\Affirm\Logger\DbHandler</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <type name="Astound\Affirm\Logger\DbHandler">
+        <arguments>
+            <argument name="storeManager" xsi:type="object">Magento\Store\Model\StoreManagerInterface\Proxy</argument>
+        </arguments>
+    </type>
+
+    <!-- Admin log viewer grid -->
+    <virtualType name="Astound\Affirm\Model\ResourceModel\Log\Grid\Collection" type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">astound_affirm_log</argument>
+            <argument name="resourceModel" xsi:type="string">Astound\Affirm\Model\ResourceModel\Log</argument>
+        </arguments>
+    </virtualType>
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="affirm_log_listing_data_source" xsi:type="string">Astound\Affirm\Model\ResourceModel\Log\Grid\Collection</item>
             </argument>
         </arguments>
     </type>
