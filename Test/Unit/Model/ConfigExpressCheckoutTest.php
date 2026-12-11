@@ -25,6 +25,7 @@ class ConfigExpressCheckoutTest extends TestCase
     private const CART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_cart';
     private const CART_LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/cart_layout';
     private const CART_STYLE_PATH = 'payment/affirm_gateway/express_checkout/cart_style';
+    private const PDP_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_pdp';
     private const WEBSITE_ID = 3;
 
     /**
@@ -385,5 +386,59 @@ class ConfigExpressCheckoutTest extends TestCase
         ], $logger);
 
         $this->assertFalse($config->isExpressCheckoutCartActive());
+    }
+
+    /**
+     * The default the module ships in etc/config.xml for a config path
+     */
+    private function shippedDefault(string $path): ?string
+    {
+        $xml = simplexml_load_file(__DIR__ . '/../../../etc/config.xml');
+        $node = $xml->xpath('/config/default/' . $path);
+
+        return $node ? (string)$node[0] : null;
+    }
+
+    public function testPdpButtonIsOffByDefault(): void
+    {
+        // The value comes from etc/config.xml, so changing that default to 1 fails this test
+        $default = $this->shippedDefault(self::PDP_PATH);
+        $this->assertSame('0', $default);
+
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::PDP_PATH => $default,
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutPdpActive());
+    }
+
+    public function testPdpButtonIsOnWhenItsSettingAndExpressAreOn(): void
+    {
+        $config = $this->config([
+            self::ENABLE_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+            self::PDP_PATH => '1',
+        ]);
+
+        $this->assertTrue($config->isExpressCheckoutPdpActive());
+    }
+
+    public function testPdpButtonIsOffWhenExpressIsNotEnabled(): void
+    {
+        $config = $this->config([
+            self::PDP_PATH => '1',
+            self::URL_PATH => 'https://callbacks.example.com/path',
+        ]);
+
+        $this->assertFalse($config->isExpressCheckoutPdpActive());
+    }
+
+    public function testPdpButtonIsOffWhenExpressHasNoCallbackUrl(): void
+    {
+        $config = $this->config([self::PDP_PATH => '1', self::ENABLE_PATH => '1']);
+
+        $this->assertFalse($config->isExpressCheckoutPdpActive());
     }
 }
