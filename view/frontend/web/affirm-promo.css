@@ -93,14 +93,21 @@
     }
 }
 
-/* Mini cart button: a navy block with the Affirm logo, in one of three styles (see the minicart layouts) */
+/* Mini cart and cart page button: a navy block with the Affirm logo, in one of three styles (see the layouts) */
 /* Same side margins as the Proceed to Checkout button, whose own bottom margin is the gap above this block */
-.affirm-express-checkout-minicart {
+.affirm-express-checkout-minicart,
+.affirm-express-checkout-cart {
     margin: 0 10px 15px;
     text-align: center;
 }
 
-.affirm-express-checkout-minicart .affirm-express-checkout-button {
+/* On the cart page the block sits in the summary column, under "Proceed to Checkout": no side margins */
+.affirm-express-checkout-cart {
+    margin: 10px 0 0;
+}
+
+.affirm-express-checkout-minicart .affirm-express-checkout-button,
+.affirm-express-checkout-cart .affirm-express-checkout-button {
     background: #1a1160;
     border-radius: 2px;
     gap: 6px;
@@ -109,20 +116,25 @@
 }
 
 .affirm-express-checkout-minicart .affirm-express-checkout-button:hover,
-.affirm-express-checkout-minicart .affirm-express-checkout-button:focus {
+.affirm-express-checkout-cart .affirm-express-checkout-button:hover,
+.affirm-express-checkout-minicart .affirm-express-checkout-button:focus,
+.affirm-express-checkout-cart .affirm-express-checkout-button:focus {
     background: #1a1160;
 }
 
-.affirm-express-checkout-minicart .affirm-express-checkout-button img {
+.affirm-express-checkout-minicart .affirm-express-checkout-button img,
+.affirm-express-checkout-cart .affirm-express-checkout-button img {
     height: 26px;
 }
 
-.affirm-express-checkout-minicart .affirm-express-checkout-intro {
+.affirm-express-checkout-minicart .affirm-express-checkout-intro,
+.affirm-express-checkout-cart .affirm-express-checkout-intro {
     font-size: 1.2rem;
     margin: 0 0 6px;
 }
 
-.affirm-express-checkout-minicart .affirm-express-checkout-text {
+.affirm-express-checkout-minicart .affirm-express-checkout-text,
+.affirm-express-checkout-cart .affirm-express-checkout-text {
     color: #fff;
     font-size: 1.8rem;
 }
@@ -131,25 +143,56 @@
  * Buy now: the text and the logo sit on one baseline. Centring them in a flex row lines up the middles of the two,
  * and the logo's arc makes its lettering look lower than the text, so lay them out inline instead.
  */
-.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button {
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button,
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-button,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-button {
     display: block;
     line-height: 48px;
     text-align: center;
 }
 
-.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button img {
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-button img {
     display: inline;
     height: 26px;
     vertical-align: baseline;
     width: auto;
 }
 
-.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-text {
+.affirm-express-checkout-minicart.affirm-express-style-buy-now .affirm-express-checkout-text,
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-text,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-text {
     margin-right: 6px;
 }
 
+/*
+ * Cart page button, as in the Figma "Express Button": 16px semi-bold label, a 21px logo and 4px between the two.
+ * The minicart keeps its larger label and logo, which follow its own design.
+ */
+.affirm-express-checkout-cart .affirm-express-checkout-button {
+    gap: 4px;
+}
+
+.affirm-express-checkout-cart .affirm-express-checkout-text {
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+
+.affirm-express-checkout-cart .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-button img,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-button img {
+    height: 21px;
+}
+
+.affirm-express-checkout-cart.affirm-express-style-buy-now .affirm-express-checkout-text,
+.affirm-express-checkout-cart.affirm-express-style-check-out-with .affirm-express-checkout-text {
+    margin-right: 4px;
+}
+
 /* Three classes: Luma's ".block p:last-child { margin: 0 }" would otherwise remove the gap under the button */
-.affirm-express-checkout.affirm-express-checkout-minicart .affirm-express-checkout-promo {
+.affirm-express-checkout.affirm-express-checkout-minicart .affirm-express-checkout-promo,
+.affirm-express-checkout.affirm-express-checkout-cart .affirm-express-checkout-promo {
     font-size: 1.2rem;
     margin: 6px 0 0;
 }

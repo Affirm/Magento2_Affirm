@@ -1,0 +1,11 @@
+<!-- ko if: isVisible() -->
+<div class="affirm-express-checkout affirm-express-checkout-cart affirm-express-style-buy-now">
+    <button type="button"
+            id="affirm-express-btn-cart"
+            class="action primary affirm-express-checkout-button"
+            data-bind="click: startExpressCheckout, attr: {title: $t('Checkout with Affirm Express')}">
+        <span class="affirm-express-checkout-text"><!-- ko i18n: 'Buy now with' --><!-- /ko --></span>
+        <img src="https://cdn-assets.affirm.com/images/white_logo-transparent_bg.png" alt="Affirm"/>
+    </button>
+</div>
+<!-- /ko -->

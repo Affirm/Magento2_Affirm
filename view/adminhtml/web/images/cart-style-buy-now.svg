@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64" viewBox="0 0 200 64" role="img" aria-label="Buy now with Affirm">
+<rect width="200" height="64" rx="3" fill="#fff" stroke="#d6d6d6"/>
+<rect x="8" y="14" width="184" height="36" rx="2" fill="#1a1160"/>
+<text x="100" y="37" font-family="Arial,sans-serif" font-size="12" text-anchor="middle" fill="#fff">Buy now with <tspan font-weight="bold">affirm</tspan></text>
+</svg>

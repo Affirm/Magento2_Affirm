@@ -1,0 +1,18 @@
+<?php
+/**
+ * Affirm Express Checkout button on the cart detail page, next to "Proceed to Checkout".
+ * Reuses the minicart express-button component; its config comes from the cart page's own view model, not from
+ * the minicart. Nothing is rendered when "Enable button in Cart Detail" is off or the config cannot be built.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Astound\Affirm\ViewModel\Express\CartButton $viewModel
+ */
+$viewModel = $block->getData('view_model');
+$init = $viewModel->getInitJson();
+?>
+<?php if ($init !== ''): ?>
+<div id="affirm-express-cart" data-bind="scope: 'affirm-express-cart'">
+    <!-- ko template: getTemplate() --><!-- /ko -->
+</div>
+<script type="text/x-magento-init"><?= /* @noEscape */ $init ?></script>
+<?php endif; ?>

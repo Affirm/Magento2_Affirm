@@ -1,0 +1,14 @@
+<!-- ko if: isVisible() -->
+<div class="affirm-express-checkout affirm-express-checkout-cart affirm-express-style-as-low-as">
+    <button type="button"
+            id="affirm-express-btn-cart"
+            class="action primary affirm-express-checkout-button"
+            data-bind="click: startExpressCheckout, attr: {title: $t('Checkout with Affirm Express')}">
+        <img src="https://cdn-assets.affirm.com/images/white_logo-transparent_bg.png" alt=""/>
+        <span class="affirm-express-checkout-label"><!-- ko i18n: 'Checkout with Affirm Express' --><!-- /ko --></span>
+    </button>
+    <p class="affirm-as-low-as affirm-express-checkout-promo"
+       data-page-type="cart"
+       data-bind="attr: {'data-amount': getAsLowAsAmount()}"></p>
+</div>
+<!-- /ko -->

@@ -17,6 +17,10 @@ jobs:
     name: PHPUnit (Mage-OS ${{ matrix.mageos }} / Magento ${{ matrix.magento }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Mage-OS 4.0.0 pins predis/predis versions that Packagist now flags with security advisories, and Composer
+      # refuses to install a flagged version. This only builds the throwaway test project, so do not block on them.
+      COMPOSER_NO_SECURITY_BLOCKING: 1
     strategy:
       fail-fast: false
       matrix:

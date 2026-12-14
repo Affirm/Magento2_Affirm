@@ -208,3 +208,6 @@ Custom,Personnalisé
 "Buy now with Affirm","Acheter maintenant avec Affirm"
 "Style","Style"
 "Preview","Aperçu"
+"Check out with","Payer avec"
+"Shopping Cart button style","Style du bouton du panier"
+"Markup for the Affirm Express Checkout button in the shopping cart page. It shows the markup of the style selected above; change it to customise the button.","Balisage du bouton Affirm Express Checkout dans la page du panier. Il affiche le balisage du style sélectionné ci-dessus; modifiez-le pour personnaliser le bouton."
