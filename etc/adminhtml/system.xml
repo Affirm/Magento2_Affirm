@@ -265,6 +265,14 @@
                             <field id="enable_express_checkout_cart">1</field>
                         </depends>
                     </field>
+                    <field id="enable_express_checkout_pdp" translate="label comment" type="select" sortOrder="21" showInDefault="1" showInWebsite="1" showInStore="0">
+                        <label>Enable button on Product Page</label>
+                        <comment>Shows a "Buy now with Affirm" button next to Add to Cart that buys only that product, so the shopper's cart is not changed. Not shown for grouped, downloadable, virtual or gift card products, nor for products with a file upload option.</comment>
+                        <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                        <depends>
+                            <field id="enable_express_checkout">1</field>
+                        </depends>
+                    </field>
                 </group>
                 <group id="notification" translate="label" type="text" sortOrder="200" showInDefault="1" showInWebsite="1" showInStore="0">
                     <label>Notification</label>
