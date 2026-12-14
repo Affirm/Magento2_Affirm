@@ -46,8 +46,7 @@ use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Magento\Quote\Api\CartRepositoryInterface;
-use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
+use Magento\Quote\Api\GuestCartRepositoryInterface;
 
 
 /**
@@ -99,14 +98,9 @@ class Confirm implements CsrfAwareActionInterface
     public $checkout;
 
     /**
-     * @var ProductQuoteSigner
+     * @var GuestCartRepositoryInterface
      */
-    public $productQuoteSigner;
-
-    /**
-     * @var CartRepositoryInterface
-     */
-    public $cartRepository;
+    public $guestCartRepository;
 
 
     /**
@@ -125,11 +119,9 @@ class Confirm implements CsrfAwareActionInterface
         MessageManagerInterface $messageManager,
         EventManagerInterface $_eventManager,
         RequestInterface $request,
-        ProductQuoteSigner $productQuoteSigner,
-        CartRepositoryInterface $cartRepository
+        GuestCartRepositoryInterface $guestCartRepository
     ) {
-        $this->productQuoteSigner = $productQuoteSigner;
-        $this->cartRepository = $cartRepository;
+        $this->guestCartRepository = $guestCartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
@@ -157,24 +149,26 @@ class Confirm implements CsrfAwareActionInterface
     }      
 
     /**
-     * The quote of a product page Express purchase, named by the signed id in the confirmation URL. It is not the
-     * quote in the shopper's session, and Affirm's cross-site POST may not carry the session at all.
+     * The quote of a product page Express purchase, named by its masked id in the confirmation URL (the internal
+     * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
+     * carry the session at all.
      *
      * @return \Magento\Quote\Model\Quote|null Null when the URL does not name one
      * @throws LocalizedException When it names one that cannot be used
      */
     private function loadProductQuote()
     {
-        $quoteId = $this->request->getParam('express_quote_id');
-        if ($quoteId === null) {
+        $maskedId = $this->request->getParam('express_cart_id');
+        if ($maskedId === null) {
             return null;
         }
-        if (!$this->productQuoteSigner->isValid($quoteId, $this->request->getParam('express_quote_sig'))) {
-            throw new LocalizedException(__('This Affirm checkout is not valid. Please try again.'));
-        }
         try {
-            $quote = $this->cartRepository->getActive((int)$quoteId);
+            $quote = $this->guestCartRepository->get((string)$maskedId);
         } catch (NoSuchEntityException $e) {
+            throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
+        }
+        // The repository returns the quote whether or not it is still active
+        if (!$quote->getIsActive()) {
             throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
         }
         if ($quote->getCustomerId()) {

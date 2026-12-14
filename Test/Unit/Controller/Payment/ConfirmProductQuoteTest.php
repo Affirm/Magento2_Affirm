@@ -3,7 +3,6 @@ namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Model\Checkout;
-use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Redirect;
@@ -12,7 +11,7 @@ use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
-use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Api\GuestCartRepositoryInterface;
 use Magento\Quote\Model\Quote;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +41,7 @@ class ConfirmProductQuoteTest extends TestCase
             ->getMock();
     }
 
-    private function confirm(array $params, bool $signatureValid, ?Quote $productQuote, bool $quoteExists = true): Confirm
+    private function confirm(array $params, ?Quote $productQuote, bool $quoteExists = true): Confirm
     {
         $request = $this->createMock(Http::class);
         $request->method('getPostValue')->willReturn('checkout-token');
@@ -51,13 +50,11 @@ class ConfirmProductQuoteTest extends TestCase
         $session = $this->createMock(Session::class);
         $session->method('getQuote')->willReturn($this->quote());
 
-        $signer = $this->createMock(ProductQuoteSigner::class);
-        $signer->method('isValid')->willReturn($signatureValid);
-        $cartRepository = $this->createMock(CartRepositoryInterface::class);
+        $cartRepository = $this->createMock(GuestCartRepositoryInterface::class);
         if ($quoteExists) {
-            $cartRepository->method('getActive')->willReturn($productQuote);
+            $cartRepository->method('get')->willReturn($productQuote);
         } else {
-            $cartRepository->method('getActive')->willThrowException(new NoSuchEntityException());
+            $cartRepository->method('get')->willThrowException(new NoSuchEntityException());
         }
 
         $this->redirect = $this->createMock(Redirect::class);
@@ -73,7 +70,6 @@ class ConfirmProductQuoteTest extends TestCase
             $this->messageManager,
             $this->createMock(EventManagerInterface::class),
             $request,
-            $signer,
             $cartRepository
         );
     }
@@ -89,34 +85,25 @@ class ConfirmProductQuoteTest extends TestCase
         $confirm->execute();
     }
 
-    public function testAnInvalidSignatureIsRejectedWithoutPlacingAnOrder(): void
+    public function testAnUnknownCartIdIsRejectedWithoutPlacingAnOrder(): void
     {
-        $this->assertRejected($this->confirm(
-            ['express_quote_id' => '77', 'express_quote_sig' => 'forged'],
-            false,
-            null
-        ));
+        $this->assertRejected($this->confirm(['express_cart_id' => 'nope'], null, false));
     }
 
     public function testAQuoteThatIsNoLongerActiveIsRejected(): void
     {
-        $this->assertRejected($this->confirm(
-            ['express_quote_id' => '77', 'express_quote_sig' => 'good'],
-            true,
-            null,
-            false
-        ));
+        $quote = $this->quote();
+        $quote->setData('is_active', 0);
+
+        $this->assertRejected($this->confirm(['express_cart_id' => str_repeat('a', 32)], $quote));
     }
 
     public function testAQuoteOfACustomerIsRejected(): void
     {
         $quote = $this->quote();
+        $quote->setData('is_active', 1);
         $quote->setData('customer_id', 9);
 
-        $this->assertRejected($this->confirm(
-            ['express_quote_id' => '77', 'express_quote_sig' => 'good'],
-            true,
-            $quote
-        ));
+        $this->assertRejected($this->confirm(['express_cart_id' => str_repeat('a', 32)], $quote));
     }
 }

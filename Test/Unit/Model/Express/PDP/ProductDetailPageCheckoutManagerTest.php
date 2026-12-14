@@ -4,7 +4,6 @@ namespace Astound\Affirm\Test\Unit\Model\Express\PDP;
 use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Express\PDP\ProductDetailPageCheckoutManager;
-use Astound\Affirm\Model\Express\PDP\ProductQuoteSigner;
 use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
@@ -15,9 +14,10 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartItemInterface;
+use Magento\Quote\Api\GuestCartManagementInterface;
+use Magento\Quote\Api\GuestCartRepositoryInterface;
 use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Item\CartItemOptionsProcessor;
-use Magento\Quote\Model\QuoteFactory;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +29,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
     /** @var AffirmCheckoutManager|\PHPUnit\Framework\MockObject\MockObject */
     private $checkoutManager;
+
+    /** @var GuestCartManagementInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $guestCartManagement;
 
     /** @var CartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $cartRepository;
@@ -83,16 +86,16 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->quote = $this->createMock(Quote::class);
         $this->quote->method('getId')->willReturn(77);
-        $quoteFactory = $this->createMock(QuoteFactory::class);
-        $quoteFactory->method('create')->willReturn($this->quote);
+        $this->guestCartManagement = $this->createMock(GuestCartManagementInterface::class);
+        $this->guestCartManagement->method('createEmptyCart')->willReturn('maskedcartid');
+        $guestCartRepository = $this->createMock(GuestCartRepositoryInterface::class);
+        $guestCartRepository->method('get')->with('maskedcartid')->willReturn($this->quote);
 
         $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
         $this->checkoutManager = $this->createMock(AffirmCheckoutManager::class);
 
         $support = $this->createMock(ProductSupport::class);
         $support->method('isSupported')->willReturn($supported);
-        $signer = $this->createMock(ProductQuoteSigner::class);
-        $signer->method('sign')->willReturn('sig77');
         $customerSession = $this->createMock(CustomerSession::class);
         $customerSession->method('getCustomerGroupId')->willReturn(2);
         $this->urlBuilder = $this->createMock(UrlInterface::class);
@@ -102,11 +105,11 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $config,
             $productRepository,
             $storeManager,
-            $quoteFactory,
+            $this->guestCartManagement,
+            $guestCartRepository,
             $this->cartRepository,
             $this->checkoutManager,
             $support,
-            $signer,
             $customerSession,
             $this->urlBuilder,
             $this->optionsProcessor
@@ -194,32 +197,22 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
                 ];
             })
         )->willReturn(new \stdClass());
-        $this->quote->expects($this->once())->method('setStoreId')->with(1);
-        // Totals are collected per address: without these the quote's subtotal is 0
-        $this->quote->expects($this->once())->method('getBillingAddress');
-        $this->quote->expects($this->once())->method('getShippingAddress');
-        $dataSet = [];
-        $this->quote->method('setData')->willReturnCallback(function ($key, $value) use (&$dataSet) {
-            $dataSet[$key] = $value;
-            return $this->quote;
-        });
+        $this->quote->expects($this->once())->method('setData')->with('customer_group_id', 2)->willReturnSelf();
         $this->cartRepository->expects($this->once())->method('save')->with($this->quote);
         $this->checkoutManager->expects($this->once())->method('initCheckoutForQuote')
             ->with($this->quote, true)
             ->willReturn(json_encode(['express_checkout' => true, 'order_increment_id' => '000000017']));
         $this->urlBuilder->expects($this->once())->method('getUrl')->with(
             'affirm/payment/confirm',
-            ['_secure' => true, '_query' => ['express_quote_id' => 77, 'express_quote_sig' => 'sig77']]
-        )->willReturn('https://shop.example.com/affirm/payment/confirm?express_quote_id=77');
+            ['_secure' => true, '_query' => ['express_cart_id' => 'maskedcartid']]
+        )->willReturn('https://shop.example.com/affirm/payment/confirm?express_cart_id=maskedcartid');
 
         $result = json_decode($manager->initProductCheckout($item), true);
 
-        // The quote is not the shopper's: a guest quote with the shopper's group so prices match the page
-        $this->assertSame(['customer_group_id' => 2, 'customer_is_guest' => 1, 'is_active' => 1], $dataSet);
         $this->assertSame('000000017', $result['order_increment_id']);
         $this->assertSame(
             [
-                'user_confirmation_url' => 'https://shop.example.com/affirm/payment/confirm?express_quote_id=77',
+                'user_confirmation_url' => 'https://shop.example.com/affirm/payment/confirm?express_cart_id=maskedcartid',
                 'user_cancel_url' => 'https://shop.example.com/widget.html'
             ],
             $result['merchant_urls']
