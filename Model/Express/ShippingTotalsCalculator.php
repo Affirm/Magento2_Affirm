@@ -31,6 +31,9 @@ class ShippingTotalsCalculator
         'shipping_method',
     ];
 
+    /** Billing address fields the calculation overwrites and restores */
+    private const BILLING_FIELDS = ['street', 'city', 'postcode', 'country_id', 'region', 'region_id'];
+
     /** @var CountryFactory */
     private $countryFactory;
 
@@ -77,11 +80,13 @@ class ShippingTotalsCalculator
         // without it. So it is put back before each collection, and the shopper's quote ends with its own coupon.
         $address = $quote->getShippingAddress();
         $original = $this->captureAddress($address);
+        $billing = $quote->getBillingAddress();
+        $originalBilling = $this->capture($billing, self::BILLING_FIELDS);
         $couponCode = $quote->getCouponCode();
         try {
             $calculation = $this->calculateForAddress($quote, $address, $shipping, $currency, $couponCode);
         } finally {
-            $this->restoreAddress($quote, $address, $original, $couponCode);
+            $this->restoreAddress($quote, $address, $original, $couponCode, $billing, $originalBilling);
         }
         if (!$calculation->hasErrors()) {
             $this->warnOfAddressDependentSubtotal($quote, $currency, $calculation->getSubtotal());
@@ -125,6 +130,11 @@ class ShippingTotalsCalculator
         if ($addressFailure !== null) {
             return $addressFailure;
         }
+
+        // Affirm does not send a billing address with the shipping details. When tax is based on the billing address
+        // the quote's own one would decide it here, but confirmation uses the shipping address when Affirm returns no
+        // billing street, so the same address is used here and the total the shopper accepts is the one authorized.
+        $quote->getBillingAddress()->addData($this->capture($address, self::BILLING_FIELDS));
 
         $rates = $this->fetchRatesForAddress($quote, $address, $couponCode);
         if (!$rates) {
@@ -179,8 +189,18 @@ class ShippingTotalsCalculator
      */
     private function captureAddress($address)
     {
+        return $this->capture($address, self::ADDRESS_FIELDS);
+    }
+
+    /**
+     * @param \Magento\Quote\Model\Quote\Address $address
+     * @param string[] $fields
+     * @return array Raw value of each field
+     */
+    private function capture($address, array $fields)
+    {
         $original = [];
-        foreach (self::ADDRESS_FIELDS as $field) {
+        foreach ($fields as $field) {
             $original[$field] = $address->getData($field);
         }
         return $original;
@@ -194,11 +214,16 @@ class ShippingTotalsCalculator
      * @param \Magento\Quote\Model\Quote\Address $address The quote's shipping address
      * @param array $original
      * @param string|null $couponCode The quote's coupon code before the calculation
+     * @param \Magento\Quote\Model\Quote\Address $billing The quote's billing address
+     * @param array $originalBilling Raw value of each of BILLING_FIELDS
      */
-    private function restoreAddress($quote, $address, array $original, $couponCode)
+    private function restoreAddress($quote, $address, array $original, $couponCode, $billing, array $originalBilling)
     {
         foreach ($original as $field => $value) {
             $address->setData($field, $value);
+        }
+        foreach ($originalBilling as $field => $value) {
+            $billing->setData($field, $value);
         }
         $address->setCollectShippingRates(true);
         $this->collectTotals($quote, $couponCode);
@@ -341,7 +366,7 @@ class ShippingTotalsCalculator
      * @param ShippingAddress $shipping
      * @return ShippingCalculation|null Null once the address is on the quote; otherwise the failed calculation
      */
-    private function applyAddress($quote, ShippingAddress $shipping)
+    public function applyAddress($quote, ShippingAddress $shipping)
     {
         $result = $this->resolveCountry($quote, $shipping);
         if ($result->hasErrors()) {
@@ -380,7 +405,7 @@ class ShippingTotalsCalculator
      * @return RegionResolution The region (its id is null when none matched and the country does not require one),
      *                          or INVALID_SHIPPING_ADDRESS
      */
-    private function resolveRegion(ShippingAddress $shipping, $countryId)
+    public function resolveRegion(ShippingAddress $shipping, $countryId)
     {
         // Affirm's "state" may be a code (CA) or a name (California); Magento needs the region id, so try the code,
         // then the name. Only whitespace is trimmed: both lookups are case-insensitive through the database collation,
@@ -406,6 +431,25 @@ class ShippingTotalsCalculator
     }
 
     /**
+     * Affirm sends ISO 3166-1 alpha-3 country codes (USA / CAN); Magento's address country_id is alpha-2.
+     * Accepts either and returns the Magento country id, or null when the country is unknown.
+     *
+     * @param string $code
+     * @return string|null
+     */
+    public function resolveCountryId($code)
+    {
+        // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
+        // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
+        try {
+            $countryId = $this->countryFactory->create()->loadByCode(trim((string)$code))->getCountryId();
+        } catch (LocalizedException $e) {
+            return null;
+        }
+        return $countryId ?: null;
+    }
+
+    /**
      * Look up the country Affirm sent and check the store ships there.
      *
      * @param \Magento\Quote\Model\Quote $quote
@@ -414,14 +458,7 @@ class ShippingTotalsCalculator
      */
     private function resolveCountry($quote, ShippingAddress $shipping)
     {
-        // Magento's country lookup throws for a code that is not 2 (ISO 3166-1 alpha-2) or 3 (alpha-3) characters long,
-        // such as a country name or an empty value: that is an address Affirm sent, not a failure of ours.
-        try {
-            $country = $this->countryFactory->create()->loadByCode(trim((string)$shipping->getCountry()));
-            $countryId = $country->getCountryId();
-        } catch (LocalizedException $e) {
-            $countryId = null;
-        }
+        $countryId = $this->resolveCountryId($shipping->getCountry());
         if (!$countryId) {
             return CountryResolution::failed(
                 Errors::INVALID_SHIPPING_ADDRESS,
