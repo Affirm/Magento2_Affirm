@@ -227,19 +227,19 @@
 }
 
 .affirm-express-checkout-pdp .affirm-express-checkout-button {
-    background: #1a1160;
-    border-radius: 2px;
+    background: #0a0a33;
+    border-radius: 3px;
     flex: 1;
-    gap: 4px;
+    gap: 5px;
     height: auto;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 17px;
     width: auto;
 }
 
 .affirm-express-checkout-pdp .affirm-express-checkout-button:hover,
 .affirm-express-checkout-pdp .affirm-express-checkout-button:focus {
-    background: #1a1160;
+    background: #0a0a33;
 }
 
 .affirm-express-checkout-pdp .affirm-express-checkout-button img {
@@ -249,5 +249,5 @@
 .affirm-express-checkout-pdp .affirm-express-checkout-text {
     color: #fff;
     font-size: 1.6rem;
-    font-weight: 600;
+    font-weight: 700;
 }
