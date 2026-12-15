@@ -145,6 +145,7 @@ class AfterShipmentSaveObserver implements ObserverInterface
                 $log['response'] = json_decode($responseBody, true);
             } catch (\Exception $e) {
                 $log['error'] = $e->getMessage();
+                $this->logger->error('Affirm shipment update failed: ' . $e->getMessage(), ['source' => __METHOD__]);
             } finally {
                 $this->logger->debug('Astound\Affirm\Model\Adminhtml\Observer\AfterShipmentSaveObserver::execute', $log);
             }
