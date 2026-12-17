@@ -106,8 +106,7 @@ define([
 
         /**
          * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm
-         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location). The product page's markup is fixed
-         * and comes with its config.
+         * ("Mini Shopping Cart layout", "Shopping Cart layout" or "Product Page layout", by location).
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
          * Empty when Express or the button is off: the component is registered on every page and

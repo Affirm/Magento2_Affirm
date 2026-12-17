@@ -198,8 +198,10 @@
 }
 
 /*
- * Product page: "Buy now with Affirm" in the Add to Cart row, the same height and half of the width each.
- * The add to cart block prints it after the Add to Cart button, inside the same ".actions" element.
+ * Product page: the Express button in the Add to Cart row, the same height and half of the width each.
+ * The add to cart block prints it after the Add to Cart button, inside the same ".actions" element, often with
+ * other buttons between the two (PayPal, instant purchase); "order" puts the two side by side and the others on
+ * lines of their own below.
  */
 .box-tocart .actions:has(> .affirm-express-pdp) {
     align-items: stretch;
@@ -209,6 +211,11 @@
     width: 100%;
 }
 
+.box-tocart .actions:has(> .affirm-express-pdp) > * {
+    flex: 0 0 100%;
+    order: 3;
+}
+
 .box-tocart .actions:has(> .affirm-express-pdp) > .action.tocart,
 .box-tocart .actions:has(> .affirm-express-pdp) > .affirm-express-pdp {
     flex: 1 1 140px;
@@ -216,14 +223,30 @@
     min-width: 0;
 }
 
+.box-tocart .actions:has(> .affirm-express-pdp) > .action.tocart {
+    order: 1;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > .affirm-express-pdp {
+    order: 2;
+}
+
 .affirm-express-pdp {
     display: flex;
+}
+
+/* The markup is printed inside the minicart template's wrapper, which would otherwise shrink to its content */
+.affirm-express-pdp > .affirm-express-minicart {
+    display: flex;
+    flex: 1;
+    min-width: 0;
 }
 
 .affirm-express-pdp .affirm-express-checkout-pdp {
     display: flex;
     flex: 1;
     margin: 0;
+    min-width: 0;
 }
 
 .affirm-express-checkout-pdp .affirm-express-checkout-button {
