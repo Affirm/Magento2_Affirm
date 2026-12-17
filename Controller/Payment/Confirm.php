@@ -153,14 +153,14 @@ class Confirm implements CsrfAwareActionInterface
      * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
      * carry the session at all.
      *
-     * @param string $maskedId The express_cart_id of the confirmation URL
+     * @param string $cartId The express_cart_id of the confirmation URL
      * @return \Magento\Quote\Model\Quote
      * @throws LocalizedException When it names a quote that cannot be used
      */
-    private function loadProductQuote($maskedId)
+    private function loadProductQuote($cartId)
     {
         try {
-            $quote = $this->guestCartRepository->get((string)$maskedId);
+            $quote = $this->guestCartRepository->get((string)$cartId);
         } catch (NoSuchEntityException $e) {
             throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
         }
@@ -185,8 +185,8 @@ class Confirm implements CsrfAwareActionInterface
     
         $token = $this->request->getPostValue('checkout_token');
         // Set by a product page Express purchase only
-        $maskedId = $this->request->getParam('express_cart_id');
-        $isProductDetailCheckout = $maskedId !== null;
+        $cartId = $this->request->getParam('express_cart_id');
+        $isProductDetailCheckout = $cartId !== null;
         /** @var \Magento\Framework\Controller\Result\Redirect $resultRedirect */
         $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
         if ($token) {
@@ -195,7 +195,7 @@ class Confirm implements CsrfAwareActionInterface
                 if ($isProductDetailCheckout) {
                     // The shopper's own cart, if the session has one: the order is not placed from it
                     $cartQuoteId = $this->quote->getItemsCount() ? $this->quote->getId() : null;
-                    $productQuote = $this->loadProductQuote($maskedId);
+                    $productQuote = $this->loadProductQuote($cartId);
                     $this->checkout->useExpressProductQuote($productQuote);
                     $this->quote = $productQuote;
                 }

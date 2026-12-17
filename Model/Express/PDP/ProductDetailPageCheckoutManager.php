@@ -146,14 +146,14 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $cachedQuote = $this->cachedQuote($signature);
         if ($cachedQuote) {
             $quote = $cachedQuote;
-            $maskedId = $this->customerSession->getAffirmExpressPdpQuote()['cart_id'];
+            $cartId = $this->customerSession->getAffirmExpressPdpQuote()['cart_id'];
         } else {
             // A guest cart of its own, never put in the shopper's session: Magento would take a logged in
             // customer's newest active quote for their cart. It comes with the store, both addresses (totals are
             // collected per address) and the guest flag; confirmation assigns the customer when their session is
             // there.
-            $maskedId = $this->guestCartManagement->createEmptyCart();
-            $quote = $this->guestCartRepository->get($maskedId);
+            $cartId = $this->guestCartManagement->createEmptyCart();
+            $quote = $this->guestCartRepository->get($cartId);
             // The shopper's group, so prices are the ones the page showed
             $quote->setData('customer_group_id', (int)$this->customerSession->getCustomerGroupId());
 
@@ -169,7 +169,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         }
         $quote->collectTotals();
         $this->cartRepository->save($quote);
-        $this->customerSession->setAffirmExpressPdpQuote(['signature' => $signature, 'cart_id' => $maskedId]);
+        $this->customerSession->setAffirmExpressPdpQuote(['signature' => $signature, 'cart_id' => $cartId]);
 
         $checkout = json_decode($this->checkoutManager->initCheckoutForQuote($quote, true), true);
         if (empty($checkout['express_checkout'])) {
@@ -182,7 +182,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $checkout['merchant_urls'] = [
             'user_confirmation_url' => $this->urlBuilder->getUrl('affirm/payment/confirm', [
                 '_secure' => true,
-                '_query' => ['express_cart_id' => $maskedId]
+                '_query' => ['express_cart_id' => $cartId]
             ]),
             // Back to the product, not to the checkout
             'user_cancel_url' => $product->getProductUrl()

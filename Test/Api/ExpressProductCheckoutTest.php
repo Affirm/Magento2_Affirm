@@ -82,7 +82,7 @@ class ExpressProductCheckoutTest extends WebapiAbstract
     }
 
     #[DataFixture(ProductFixture::class, as: 'product')]
-    public function testTheConfirmationUrlCarriesTheMaskedIdOfTheNewQuoteAndCancelGoesBackToTheProduct(): void
+    public function testTheConfirmationUrlCarriesTheCartIdOfTheNewQuoteAndCancelGoesBackToTheProduct(): void
     {
         $product = $this->fixtures->get('product');
 
@@ -406,8 +406,8 @@ class ExpressProductCheckoutTest extends WebapiAbstract
         $this->assertNotEmpty($first['session'], 'The route should start a session for the shopper');
         $this->assertSame($first['body']['order_increment_id'], $second['body']['order_increment_id']);
         $this->assertSame(
-            $this->maskedId($first['body']),
-            $this->maskedId($second['body'])
+            $this->cartId($first['body']),
+            $this->cartId($second['body'])
         );
         // Another quantity is another purchase
         $this->assertNotSame($first['body']['order_increment_id'], $third['body']['order_increment_id']);
@@ -422,7 +422,7 @@ class ExpressProductCheckoutTest extends WebapiAbstract
         $second = $this->postWithSession(['sku' => $sku, 'qty' => 1], null);
 
         $this->assertNotSame($first['body']['order_increment_id'], $second['body']['order_increment_id']);
-        $this->assertNotSame($this->maskedId($first['body']), $this->maskedId($second['body']));
+        $this->assertNotSame($this->cartId($first['body']), $this->cartId($second['body']));
     }
 
     /**
@@ -509,7 +509,7 @@ class ExpressProductCheckoutTest extends WebapiAbstract
      * @param array $checkout
      * @return string
      */
-    private function maskedId(array $checkout): string
+    private function cartId(array $checkout): string
     {
         parse_str((string)parse_url($checkout['merchant_urls']['user_confirmation_url'], PHP_URL_QUERY), $query);
 
