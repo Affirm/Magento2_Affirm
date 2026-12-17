@@ -153,12 +153,12 @@ class Confirm implements CsrfAwareActionInterface
      * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
      * carry the session at all.
      *
+     * @param string|null $maskedId The express_cart_id of the confirmation URL
      * @return \Magento\Quote\Model\Quote|null Null when the URL does not name one
      * @throws LocalizedException When it names one that cannot be used
      */
-    private function loadProductQuote()
+    private function loadProductQuote($maskedId)
     {
-        $maskedId = $this->request->getParam('express_cart_id');
         if ($maskedId === null) {
             return null;
         }
@@ -187,11 +187,13 @@ class Confirm implements CsrfAwareActionInterface
     {
     
         $token = $this->request->getPostValue('checkout_token');
+        // Set by a product page Express purchase only
+        $maskedId = $this->request->getParam('express_cart_id');
         /** @var \Magento\Framework\Controller\Result\Redirect $resultRedirect */
         $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
         if ($token) {
             try {
-                $productQuote = $this->loadProductQuote();
+                $productQuote = $this->loadProductQuote($maskedId);
                 // The shopper's own cart, if the session has one: the order is not placed from it
                 $cartQuoteId = $this->quote->getItemsCount() ? $this->quote->getId() : null;
                 if ($productQuote) {
