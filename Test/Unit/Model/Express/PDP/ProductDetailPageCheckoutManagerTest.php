@@ -9,10 +9,10 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\RequestInterface;
-use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Stdlib\CookieManagerInterface;
 use Magento\Framework\UrlInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartItemInterface;
@@ -22,6 +22,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Item\CartItemOptionsProcessor;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ProductDetailPageCheckoutManagerTest extends TestCase
@@ -75,7 +76,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         ?Product $product = null,
         bool $supported = true,
         bool $productExists = true,
-        bool $formKeyValid = true
+        ?string $cookieFormKey = 'abc123',
+        ?string $sentFormKey = 'abc123'
     ): ProductDetailPageCheckoutManager {
         $config = $this->createMock(Config::class);
         $config->method('isExpressCheckoutPdpActive')->willReturn($active);
@@ -117,8 +119,10 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $this->sessionData = $value;
             return $customerSession;
         });
-        $formKeyValidator = $this->createMock(FormKeyValidator::class);
-        $formKeyValidator->method('validate')->willReturn($formKeyValid);
+        $cookieManager = $this->createMock(CookieManagerInterface::class);
+        $cookieManager->method('getCookie')->with('form_key')->willReturn($cookieFormKey);
+        $request = $this->createMock(RequestInterface::class);
+        $request->method('getParam')->with('form_key')->willReturn($sentFormKey);
         $this->urlBuilder = $this->createMock(UrlInterface::class);
         $this->optionsProcessor = $this->createMock(CartItemOptionsProcessor::class);
 
@@ -134,8 +138,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $customerSession,
             $this->urlBuilder,
             $this->optionsProcessor,
-            $formKeyValidator,
-            $this->createMock(RequestInterface::class)
+            $cookieManager,
+            $request
         );
     }
 
@@ -148,9 +152,23 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $manager->initProductCheckout($this->item());
     }
 
-    public function testRefusesACallWithoutTheFormKeyOfTheSession(): void
+    /**
+     * @return array
+     */
+    public static function badFormKeys(): array
     {
-        $manager = $this->manager(true, null, true, true, false);
+        return [
+            'nothing sent' => ['abc123', null],
+            'empty' => ['abc123', ''],
+            'another key' => ['abc123', 'zzz999'],
+            'no cookie' => [null, 'abc123'],
+        ];
+    }
+
+    #[DataProvider('badFormKeys')]
+    public function testRefusesACallWithoutTheFormKeyOfTheBrowser(?string $cookie, ?string $sent): void
+    {
+        $manager = $this->manager(true, null, true, true, $cookie, $sent);
         $this->guestCartManagement->expects($this->never())->method('createEmptyCart');
         $this->cartRepository->expects($this->never())->method('save');
 

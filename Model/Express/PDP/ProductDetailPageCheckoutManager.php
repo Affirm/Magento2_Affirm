@@ -7,10 +7,10 @@ use Astound\Affirm\Model\Config;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\RequestInterface;
-use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Stdlib\CookieManagerInterface;
 use Magento\Framework\UrlInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartItemInterface;
@@ -60,8 +60,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var CartItemOptionsProcessor */
     private $cartItemOptionsProcessor;
 
-    /** @var FormKeyValidator */
-    private $formKeyValidator;
+    /** @var CookieManagerInterface */
+    private $cookieManager;
 
     /** @var RequestInterface */
     private $request;
@@ -78,7 +78,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param CustomerSession $customerSession
      * @param UrlInterface $urlBuilder
      * @param CartItemOptionsProcessor $cartItemOptionsProcessor
-     * @param FormKeyValidator $formKeyValidator
+     * @param CookieManagerInterface $cookieManager
      * @param RequestInterface $request
      */
     public function __construct(
@@ -93,7 +93,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         CustomerSession $customerSession,
         UrlInterface $urlBuilder,
         CartItemOptionsProcessor $cartItemOptionsProcessor,
-        FormKeyValidator $formKeyValidator,
+        CookieManagerInterface $cookieManager,
         RequestInterface $request
     ) {
         $this->config = $config;
@@ -107,7 +107,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $this->customerSession = $customerSession;
         $this->urlBuilder = $urlBuilder;
         $this->cartItemOptionsProcessor = $cartItemOptionsProcessor;
-        $this->formKeyValidator = $formKeyValidator;
+        $this->cookieManager = $cookieManager;
         $this->request = $request;
     }
 
@@ -120,8 +120,10 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
             throw new LocalizedException(__('Affirm Express Checkout is not available.'));
         }
         // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
-        // the form_key query parameter), which ties the call to a session
-        if (!$this->formKeyValidator->validate($this->request)) {
+        // the form_key query parameter) and checks it against the form_key cookie of the same browser. Magento's
+        // own validator compares with the session's key, which the cookie only reaches in a storefront request, not
+        // in this API call, so a shopper on a cached page would be refused.
+        if (!$this->isFormKeyValid()) {
             throw new LocalizedException(__('Invalid form key. Please refresh the page and try again.'));
         }
         $store = $this->storeManager->getStore();
@@ -166,6 +168,17 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         ];
 
         return json_encode($checkout);
+    }
+
+    /**
+     * @return bool
+     */
+    private function isFormKeyValid()
+    {
+        $sent = $this->request->getParam('form_key');
+        $cookie = $this->cookieManager->getCookie('form_key');
+
+        return is_string($sent) && $sent !== '' && is_string($cookie) && hash_equals($cookie, $sent);
     }
 
     /**
