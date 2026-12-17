@@ -10,6 +10,7 @@ define([
     'mage/url',
     'mage/storage',
     'mage/translate',
+    'mage/cookies',
     'Magento_Customer/js/customer-data',
     'Astound_Affirm/js/model/affirm-sdk',
     // Adds $.fn.valid(), which checks the product form on the product page
@@ -256,7 +257,9 @@ define([
             }
 
             return storage.post(
-                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit'),
+                // The form key ties the call to the shopper's session; the server refuses the route without it
+                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit?form_key=' +
+                    encodeURIComponent($.mage.cookies.get('form_key') || '')),
                 JSON.stringify({cartItem: this.getCartItem(form, expressConfig.sku)})
             );
         },
