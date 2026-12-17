@@ -244,6 +244,11 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $request = $this->cartItemOptionsProcessor->getBuyRequest($product->getTypeId(), $cartItem);
 
         // A product without options comes back as the quantity alone
-        return $request instanceof DataObject ? $request : new DataObject(['qty' => (float)$qty]);
+        if (!$request instanceof DataObject) {
+            $request = new DataObject();
+        }
+
+        // Whatever the processors put in, the quantity is the item's: addProduct() would buy 1 without it
+        return $request->setQty((float)$qty);
     }
 }

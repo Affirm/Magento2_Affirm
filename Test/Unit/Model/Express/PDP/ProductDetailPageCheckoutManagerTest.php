@@ -336,6 +336,23 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $manager->initProductCheckout($this->item(3.0));
     }
 
+    public function testTheItemsQuantityIsKeptWhenTheOptionsComeBackWithoutIt(): void
+    {
+        $manager = $this->manager();
+        $this->optionsProcessor->method('getBuyRequest')
+            ->willReturn(new DataObject(['super_attribute' => [93 => 52]]));
+        $this->quote->expects($this->once())->method('addProduct')->with(
+            $this->isInstanceOf(Product::class),
+            $this->callback(
+                fn(DataObject $request) => $request->getData() === ['super_attribute' => [93 => 52], 'qty' => 3.0]
+            )
+        )->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+
+        $manager->initProductCheckout($this->item(3.0));
+    }
+
     public function testRefusesAnItemWithoutASku(): void
     {
         $manager = $this->manager(true, null, true, false);
