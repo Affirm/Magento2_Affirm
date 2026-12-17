@@ -44,6 +44,7 @@ class PdpLayout extends AbstractLayout
 {
     const STYLE_CHECK_OUT_WITH = 'check_out_with';
     const STYLE_BUY_NOW = 'buy_now';
+    const STYLE_LOGO_ONLY = 'logo_only';
 
     const STYLE_PATH = 'payment/affirm_gateway/express_checkout/pdp_style';
 
@@ -55,6 +56,7 @@ class PdpLayout extends AbstractLayout
     const STYLE_FILES = [
         self::STYLE_CHECK_OUT_WITH => 'pdp_layout_check_out_with.html',
         self::STYLE_BUY_NOW => 'pdp_layout_buy_now.html',
+        self::STYLE_LOGO_ONLY => 'pdp_layout_logo_only.html',
     ];
 
     /**

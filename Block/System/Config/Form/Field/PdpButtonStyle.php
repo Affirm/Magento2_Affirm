@@ -12,6 +12,7 @@ class PdpButtonStyle extends AbstractButtonStyle
 {
     const PREVIEWS = [
         PdpLayout::STYLE_CHECK_OUT_WITH => 'Astound_Affirm::images/pdp-style-check-out-with.svg',
+        PdpLayout::STYLE_LOGO_ONLY => 'Astound_Affirm::images/pdp-style-logo-only.svg',
         PdpLayout::STYLE_BUY_NOW => 'Astound_Affirm::images/pdp-style-buy-now.svg',
     ];
 

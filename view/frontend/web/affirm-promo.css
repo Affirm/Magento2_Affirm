@@ -295,3 +295,8 @@
 .affirm-express-checkout-pdp .affirm-express-checkout-text {
     margin-right: 5px;
 }
+
+.affirm-express-style-logo-only .affirm-express-checkout-button img {
+    height: 24px;
+    vertical-align: middle;
+}
