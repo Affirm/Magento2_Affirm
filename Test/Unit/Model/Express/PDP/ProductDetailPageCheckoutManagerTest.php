@@ -214,6 +214,27 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $manager->initProductCheckout($this->item(2.0));
     }
 
+    public function testADifferentSizeOrColourGetsAQuoteOfItsOwn(): void
+    {
+        $manager = $this->manager();
+        $chosen = [93 => 50, 142 => 167];
+        $this->optionsProcessor->method('getBuyRequest')->willReturnCallback(function () use (&$chosen) {
+            return new DataObject(['qty' => 2.0, 'super_attribute' => $chosen]);
+        });
+        $this->quote->method('getIsActive')->willReturn(true);
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+        // One quote per choice: the first colour, a second colour, and the first colour again
+        $this->guestCartManagement->expects($this->exactly(3))->method('createEmptyCart');
+
+        $manager->initProductCheckout($this->item());
+        $chosen = [93 => 51, 142 => 167];
+        $manager->initProductCheckout($this->item());
+        $chosen = [93 => 50, 142 => 167];
+        $manager->initProductCheckout($this->item());
+    }
+
     public function testAQuoteThatIsNoLongerActiveIsNotReused(): void
     {
         $manager = $this->manager();
