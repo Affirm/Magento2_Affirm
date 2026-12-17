@@ -26,21 +26,43 @@ class RestoreCartAfterExpressOrderTest extends TestCase
         return $session;
     }
 
-    public function testPutsTheCartBackAfterTheQuoteIsCleared(): void
+    private const ORDER_KEY = 'affirm_express_order_quote_id';
+
+    private function clear(Session $session): Session
     {
-        $storage = new Storage('default', [self::KEY => 55]);
+        return (new RestoreCartAfterExpressOrder())->aroundClearQuote($session, function () use ($session) {
+            return $session;
+        });
+    }
+
+    public function testPutsTheCartBackAfterTheSuccessPageOfTheExpressOrder(): void
+    {
+        $storage = new Storage('default', [self::KEY => 55, self::ORDER_KEY => 90, 'last_success_quote_id' => 90]);
         $session = $this->session($storage);
         $session->expects($this->once())->method('setQuoteId')->with(55);
 
-        $this->assertSame($session, (new RestoreCartAfterExpressOrder())->afterClearQuote($session, $session));
+        $this->assertSame($session, $this->clear($session));
         $this->assertNull($storage->getData(self::KEY));
+        $this->assertNull($storage->getData(self::ORDER_KEY));
+    }
+
+    public function testDoesNotRestoreAfterTheSuccessPageOfAnotherOrder(): void
+    {
+        // The shopper left before the express success page, then bought something else
+        $storage = new Storage('default', [self::KEY => 55, self::ORDER_KEY => 90, 'last_success_quote_id' => 123]);
+        $session = $this->session($storage);
+        $session->expects($this->never())->method('setQuoteId');
+
+        $this->clear($session);
+        $this->assertNull($storage->getData(self::KEY));
+        $this->assertNull($storage->getData(self::ORDER_KEY));
     }
 
     public function testDoesNothingWhenNoCartWasNoted(): void
     {
-        $session = $this->session(new Storage());
+        $session = $this->session(new Storage('default', ['last_success_quote_id' => 90]));
         $session->expects($this->never())->method('setQuoteId');
 
-        (new RestoreCartAfterExpressOrder())->afterClearQuote($session, $session);
+        $this->clear($session);
     }
 }

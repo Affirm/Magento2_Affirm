@@ -202,7 +202,9 @@ class Confirm implements CsrfAwareActionInterface
                 $this->checkout->place($token);
                 if ($isProductDetailCheckout && $cartQuoteId) {
                     // The success page clears the session's quote; the cart comes back after that
-                    $this->checkoutSession->setAffirmExpressRestoreQuoteId($cartQuoteId);
+                    // with the quote of this order, so only this order's success page puts it back
+                    $this->checkoutSession->setAffirmExpressRestoreQuoteId($cartQuoteId)
+                        ->setAffirmExpressOrderQuoteId($this->quote->getId());
                 }
                 // prepare session to success or cancellation page
                 $this->checkoutSession->clearHelperData();
