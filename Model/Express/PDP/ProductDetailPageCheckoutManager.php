@@ -132,7 +132,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $request = $this->buyRequest($product, $cartItem);
 
         $signature = md5(json_encode([(int)$product->getId(), $request->toArray()]));
-        $quote = $this->reusableQuote($signature);
+        $quote = $this->cachedQuote($signature);
         if ($quote) {
             $maskedId = $this->customerSession->getAffirmExpressPdpQuote()['cart_id'];
         } else {
@@ -190,7 +190,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param string $signature
      * @return \Magento\Quote\Model\Quote|null
      */
-    private function reusableQuote($signature)
+    private function cachedQuote($signature)
     {
         // The masked id of the quote this session started and a signature of the item it holds
         $saved = $this->customerSession->getAffirmExpressPdpQuote();
