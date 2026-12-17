@@ -70,6 +70,23 @@ class ExpressProductCheckoutTest extends WebapiAbstract
     }
 
     #[DataFixture(ProductFixture::class, ['price' => 25], as: 'product')]
+    public function testTheCheckoutIsAJsonDocumentWithWhatAffirmNeeds(): void
+    {
+        $sku = $this->fixtures->get('product')->getSku();
+
+        $session = $this->postWithSession(['sku' => $sku, 'qty' => 1], null);
+        $checkout = $session['body'];
+
+        foreach (['express_checkout', 'order_increment_id', 'items', 'merchant_urls', 'metadata'] as $key) {
+            $this->assertArrayHasKey($key, $checkout);
+        }
+        $this->assertIsArray($checkout['items']);
+        $this->assertArrayHasKey('user_confirmation_url', $checkout['merchant_urls']);
+        $this->assertArrayHasKey('user_cancel_url', $checkout['merchant_urls']);
+        $this->assertIsInt($checkout['metadata']['subtotal']);
+    }
+
+    #[DataFixture(ProductFixture::class, ['price' => 25], as: 'product')]
     public function testTheQuantityTheShopperChoseIsBought(): void
     {
         $product = $this->fixtures->get('product');
@@ -435,7 +452,26 @@ class ExpressProductCheckoutTest extends WebapiAbstract
     {
         $response = $this->_webApiCall($this->serviceInfo(self::FORM_KEY, self::FORM_KEY), ['cartItem' => $cartItem]);
 
-        return is_string($response) ? json_decode($response, true) : $response;
+        // The route hands back the checkout as a JSON string, which REST wraps in JSON once more
+        return is_string($response) ? $this->decode($response) : $response;
+    }
+
+    /**
+     * Decode a JSON body, failing the test when it is not valid JSON.
+     *
+     * @param string $json
+     * @return array
+     */
+    private function decode(string $json): array
+    {
+        try {
+            $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            $this->fail('The body is not valid JSON (' . $e->getMessage() . '): ' . $json);
+        }
+        $this->assertIsArray($decoded, 'The body should be a JSON object: ' . $json);
+
+        return $decoded;
     }
 
     /**
@@ -455,9 +491,10 @@ class ExpressProductCheckoutTest extends WebapiAbstract
         try {
             $this->_webApiCall($this->serviceInfo($formKey, $cookie), ['cartItem' => $cartItem]);
         } catch (\Exception $e) {
-            $body = json_decode($e->getMessage(), true);
+            // Magento answers an error with a JSON body: {"message": "..."}
+            $body = $this->decode($e->getMessage());
 
-            return ['status' => (int)$e->getCode(), 'message' => (string)($body['message'] ?? $e->getMessage())];
+            return ['status' => (int)$e->getCode(), 'message' => (string)($body['message'] ?? '')];
         }
         $this->fail('The route should have refused the call');
     }
@@ -500,9 +537,11 @@ class ExpressProductCheckoutTest extends WebapiAbstract
         if (preg_match('/^Set-Cookie:\s*(PHPSESSID=[^;]+)/mi', $response['header'], $match)) {
             $newSession = $match[1];
         }
-        $body = json_decode($response['body'], true);
+        // A JSON string holding the checkout's JSON
+        $body = json_decode($response['body'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsString($body, 'The route should answer with the checkout as a JSON string');
 
-        return ['body' => json_decode($body, true), 'session' => $newSession ?? $session];
+        return ['body' => $this->decode($body), 'session' => $newSession ?? $session];
     }
 
     /**
