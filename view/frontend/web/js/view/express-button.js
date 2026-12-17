@@ -10,11 +10,12 @@ define([
     'mage/url',
     'mage/storage',
     'mage/translate',
-    'mage/cookies',
     'Magento_Customer/js/customer-data',
     'Astound_Affirm/js/model/affirm-sdk',
     // Adds $.fn.valid(), which checks the product form on the product page
-    'jquery/validate'
+    'jquery/validate',
+    // Adds $.mage.cookies, which has the form key the product page call sends; no argument, so it goes last
+    'mage/cookies'
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
 
