@@ -19,6 +19,7 @@ interface ExpressProductCheckoutInterface
      * @param \Magento\Quote\Api\Data\CartItemInterface $cartItem
      * @return string
      * @throws \Magento\Framework\Exception\LocalizedException
+     * @throws \Magento\Framework\Exception\NoSuchEntityException When the product page button is disabled (404)
      */
     public function initProductCheckout(\Magento\Quote\Api\Data\CartItemInterface $cartItem);
 }

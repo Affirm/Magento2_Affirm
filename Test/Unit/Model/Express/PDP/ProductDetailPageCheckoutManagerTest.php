@@ -153,7 +153,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $manager = $this->manager(false);
         $this->cartRepository->expects($this->never())->method('save');
 
-        $this->expectException(LocalizedException::class);
+        // Magento answers a NoSuchEntityException with a 404
+        $this->expectException(NoSuchEntityException::class);
         $manager->initProductCheckout($this->item());
     }
 

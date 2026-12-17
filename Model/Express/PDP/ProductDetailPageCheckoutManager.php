@@ -117,7 +117,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     public function initProductCheckout(CartItemInterface $cartItem)
     {
         if (!$this->config->isExpressCheckoutPdpActive()) {
-            throw new LocalizedException(__('Affirm Express Checkout is not available.'));
+            // Answered as a missing resource (404) rather than an error, as if the route were not there
+            throw new NoSuchEntityException(__('Affirm Express Checkout is not available.'));
         }
         // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
         // the form_key query parameter) and checks it against the form_key cookie of the same browser. Magento's
