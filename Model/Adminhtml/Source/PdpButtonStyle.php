@@ -17,6 +17,7 @@ class PdpButtonStyle implements OptionSourceInterface
         return [
             ['value' => PdpLayout::STYLE_BUY_NOW, 'label' => __('Default (Buy now with Affirm)')],
             ['value' => PdpLayout::STYLE_CHECK_OUT_WITH, 'label' => __('Check out with Affirm')],
+            ['value' => PdpLayout::STYLE_LOGO_ONLY, 'label' => __('Affirm logo only')],
         ];
     }
 }

@@ -272,6 +272,7 @@ class ConfigExpressCheckoutTest extends TestCase
         return [
             'check out with' => [PdpLayout::STYLE_CHECK_OUT_WITH, 'pdp_layout_check_out_with.html'],
             'buy now' => [PdpLayout::STYLE_BUY_NOW, 'pdp_layout_buy_now.html'],
+            'logo only' => [PdpLayout::STYLE_LOGO_ONLY, 'pdp_layout_logo_only.html'],
         ];
     }
 
@@ -279,7 +280,7 @@ class ConfigExpressCheckoutTest extends TestCase
     {
         $layouts = array_map([PdpLayout::class, 'getDefaultLayout'], array_keys(PdpLayout::STYLE_FILES));
 
-        $this->assertCount(2, array_unique($layouts));
+        $this->assertCount(3, array_unique($layouts));
     }
 
     #[DataProvider('unknownStyles')]
