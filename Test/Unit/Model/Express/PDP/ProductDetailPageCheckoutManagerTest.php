@@ -108,17 +108,22 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $support = $this->createMock(ProductSupport::class);
         $support->method('isSupported')->willReturn($supported);
+        // The session keeps the product page quote under a magic getter and setter, which only __call answers
         $customerSession = $this->getMockBuilder(CustomerSession::class)->disableOriginalConstructor()
-            ->addMethods(['getAffirmExpressPdpQuote', 'setAffirmExpressPdpQuote'])
-            ->onlyMethods(['getCustomerGroupId'])->getMock();
+            ->onlyMethods(['getCustomerGroupId', '__call'])->getMock();
         $customerSession->method('getCustomerGroupId')->willReturn(2);
-        $customerSession->method('getAffirmExpressPdpQuote')->willReturnCallback(function () {
-            return $this->sessionData;
-        });
-        $customerSession->method('setAffirmExpressPdpQuote')->willReturnCallback(function ($value) use ($customerSession) {
-            $this->sessionData = $value;
-            return $customerSession;
-        });
+        $customerSession->method('__call')->willReturnCallback(
+            function ($method, $args) use ($customerSession) {
+                if ($method === 'getAffirmExpressPdpQuote') {
+                    return $this->sessionData;
+                }
+                if ($method === 'setAffirmExpressPdpQuote') {
+                    $this->sessionData = $args[0];
+                    return $customerSession;
+                }
+                $this->fail('Unexpected session call ' . $method);
+            }
+        );
         $cookieManager = $this->createMock(CookieManagerInterface::class);
         $cookieManager->method('getCookie')->with('form_key')->willReturn($cookieFormKey);
         $request = $this->createMock(RequestInterface::class);
