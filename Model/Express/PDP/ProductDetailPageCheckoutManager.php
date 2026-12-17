@@ -3,6 +3,7 @@ namespace Astound\Affirm\Model\Express\PDP;
 
 use Astound\Affirm\Api\ExpressProductCheckoutInterface;
 use Astound\Affirm\Model\AffirmCheckoutManager;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
@@ -66,6 +67,9 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var RequestInterface */
     private $request;
 
+    /** @var Logger */
+    private $logger;
+
     /**
      * @param Config $config
      * @param ProductRepositoryInterface $productRepository
@@ -80,6 +84,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param CartItemOptionsProcessor $cartItemOptionsProcessor
      * @param CookieManagerInterface $cookieManager
      * @param RequestInterface $request
+     * @param Logger $logger
      */
     public function __construct(
         Config $config,
@@ -94,7 +99,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         UrlInterface $urlBuilder,
         CartItemOptionsProcessor $cartItemOptionsProcessor,
         CookieManagerInterface $cookieManager,
-        RequestInterface $request
+        RequestInterface $request,
+        Logger $logger
     ) {
         $this->config = $config;
         $this->productRepository = $productRepository;
@@ -109,6 +115,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $this->cartItemOptionsProcessor = $cartItemOptionsProcessor;
         $this->cookieManager = $cookieManager;
         $this->request = $request;
+        $this->logger = $logger;
     }
 
     /**
@@ -118,6 +125,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     {
         if (!$this->config->isExpressCheckoutPdpActive()) {
             // Answered as a missing resource (404) rather than an error, as if the route were not there
+            $this->logger->warning('Affirm express product checkout refused: the product page button is disabled');
             throw new NoSuchEntityException(__('Affirm Express Checkout is not available.'));
         }
         // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
@@ -125,6 +133,9 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         // own validator compares with the session's key, which the cookie only reaches in a storefront request, not
         // in this API call, so a shopper on a cached page would be refused.
         if (!$this->isFormKeyValid()) {
+            $this->logger->warning('Affirm express product checkout refused: missing or invalid form key', [
+                'sku' => $cartItem->getSku()
+            ]);
             throw new LocalizedException(__('Invalid form key. Please refresh the page and try again.'));
         }
         $store = $this->storeManager->getStore();
@@ -148,6 +159,10 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
             $item = $quote->addProduct($product, $request);
             if (is_string($item)) {
                 // Out of stock, quantity limits and options that are required but missing come back as text
+                $this->logger->warning('Affirm express product checkout: the product could not be added', [
+                    'sku' => $cartItem->getSku(),
+                    'reason' => $item
+                ]);
                 throw new LocalizedException(__($item));
             }
         }
@@ -157,6 +172,10 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
 
         $checkout = json_decode($this->checkoutManager->initCheckoutForQuote($quote, true), true);
         if (empty($checkout['express_checkout'])) {
+            $this->logger->error('Affirm express product checkout: the checkout came back without the express object', [
+                'sku' => $cartItem->getSku(),
+                'quote_id' => $quote->getId()
+            ]);
             throw new LocalizedException(__('Affirm Express Checkout is not available.'));
         }
         $checkout['merchant_urls'] = [
@@ -217,10 +236,16 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         try {
             $product = $this->productRepository->get((string)$sku, false, $store->getId());
         } catch (NoSuchEntityException $e) {
+            $this->logger->warning('Affirm express product checkout refused: unknown product', ['sku' => $sku]);
             throw new LocalizedException(__('This product is not available.'));
         }
         $inWebsite = in_array((int)$store->getWebsiteId(), array_map('intval', (array)$product->getWebsiteIds()), true);
         if (!$inWebsite || !$this->productSupport->isSupported($product)) {
+            $this->logger->warning('Affirm express product checkout refused: the product cannot be bought with it', [
+                'sku' => $sku,
+                'type' => $product->getTypeId(),
+                'in_website' => $inWebsite
+            ]);
             throw new LocalizedException(__('This product cannot be bought with Affirm Express Checkout.'));
         }
         return $product;
@@ -240,6 +265,10 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     {
         $qty = $cartItem->getQty();
         if (!is_numeric($qty) || $qty <= 0) {
+            $this->logger->warning('Affirm express product checkout refused: invalid quantity', [
+                'sku' => $cartItem->getSku(),
+                'qty' => $qty
+            ]);
             throw new LocalizedException(__('Please enter a valid quantity.'));
         }
         $request = $this->cartItemOptionsProcessor->getBuyRequest($product->getTypeId(), $cartItem);

@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Model\Express\PDP;
 
 use Astound\Affirm\Model\AffirmCheckoutManager;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Express\PDP\ProductDetailPageCheckoutManager;
 use Astound\Affirm\Model\Express\PDP\ProductSupport;
@@ -50,6 +51,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
     /** @var GuestCartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $guestCartRepository;
+
+    /** @var Logger|\PHPUnit\Framework\MockObject\MockObject */
+    private $logger;
 
     /**
      * The item as the cart API takes it
@@ -144,7 +148,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $this->urlBuilder,
             $this->optionsProcessor,
             $cookieManager,
-            $request
+            $request,
+            $this->logger = $this->createMock(Logger::class)
         );
     }
 
@@ -152,6 +157,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
     {
         $manager = $this->manager(false);
         $this->cartRepository->expects($this->never())->method('save');
+        $this->logger->expects($this->once())->method('warning')->with($this->stringContains('disabled'));
 
         // Magento answers a NoSuchEntityException with a 404
         $this->expectException(NoSuchEntityException::class);
@@ -389,6 +395,7 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $manager = $this->manager();
         $this->quote->method('addProduct')->willReturn(new \stdClass());
         $this->checkoutManager->method('initCheckoutForQuote')->willReturn(json_encode(['currency' => 'USD']));
+        $this->logger->expects($this->once())->method('error');
 
         $this->expectException(LocalizedException::class);
         $manager->initProductCheckout($this->item());
