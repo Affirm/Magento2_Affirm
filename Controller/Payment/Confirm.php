@@ -153,15 +153,12 @@ class Confirm implements CsrfAwareActionInterface
      * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
      * carry the session at all.
      *
-     * @param string|null $maskedId The express_cart_id of the confirmation URL
-     * @return \Magento\Quote\Model\Quote|null Null when the URL does not name one
-     * @throws LocalizedException When it names one that cannot be used
+     * @param string $maskedId The express_cart_id of the confirmation URL
+     * @return \Magento\Quote\Model\Quote
+     * @throws LocalizedException When it names a quote that cannot be used
      */
     private function loadProductQuote($maskedId)
     {
-        if ($maskedId === null) {
-            return null;
-        }
         try {
             $quote = $this->guestCartRepository->get((string)$maskedId);
         } catch (NoSuchEntityException $e) {
@@ -189,19 +186,21 @@ class Confirm implements CsrfAwareActionInterface
         $token = $this->request->getPostValue('checkout_token');
         // Set by a product page Express purchase only
         $maskedId = $this->request->getParam('express_cart_id');
+        $isProductDetailCheckout = $maskedId !== null;
         /** @var \Magento\Framework\Controller\Result\Redirect $resultRedirect */
         $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
         if ($token) {
             try {
-                $productQuote = $this->loadProductQuote($maskedId);
-                // The shopper's own cart, if the session has one: the order is not placed from it
-                $cartQuoteId = $this->quote->getItemsCount() ? $this->quote->getId() : null;
-                if ($productQuote) {
+                $cartQuoteId = null;
+                if ($isProductDetailCheckout) {
+                    // The shopper's own cart, if the session has one: the order is not placed from it
+                    $cartQuoteId = $this->quote->getItemsCount() ? $this->quote->getId() : null;
+                    $productQuote = $this->loadProductQuote($maskedId);
                     $this->checkout->useExpressProductQuote($productQuote);
                     $this->quote = $productQuote;
                 }
                 $this->checkout->place($token);
-                if ($productQuote && $cartQuoteId) {
+                if ($isProductDetailCheckout && $cartQuoteId) {
                     // The success page clears the session's quote; the cart comes back after that
                     $this->checkoutSession->setAffirmExpressRestoreQuoteId($cartQuoteId);
                 }
