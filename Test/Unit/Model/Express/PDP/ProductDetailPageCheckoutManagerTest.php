@@ -8,6 +8,8 @@ use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -42,6 +44,12 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
     /** @var CartItemOptionsProcessor|\PHPUnit\Framework\MockObject\MockObject */
     private $optionsProcessor;
 
+    /** @var array|null What the shopper's session holds for the product page quote */
+    private $sessionData;
+
+    /** @var GuestCartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $guestCartRepository;
+
     /**
      * The item as the cart API takes it
      */
@@ -66,7 +74,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         bool $active = true,
         ?Product $product = null,
         bool $supported = true,
-        bool $productExists = true
+        bool $productExists = true,
+        bool $formKeyValid = true
     ): ProductDetailPageCheckoutManager {
         $config = $this->createMock(Config::class);
         $config->method('isExpressCheckoutPdpActive')->willReturn($active);
@@ -88,7 +97,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $this->quote->method('getId')->willReturn(77);
         $this->guestCartManagement = $this->createMock(GuestCartManagementInterface::class);
         $this->guestCartManagement->method('createEmptyCart')->willReturn('maskedcartid');
-        $guestCartRepository = $this->createMock(GuestCartRepositoryInterface::class);
+        $this->sessionData = null;
+        $guestCartRepository = $this->guestCartRepository = $this->createMock(GuestCartRepositoryInterface::class);
         $guestCartRepository->method('get')->with('maskedcartid')->willReturn($this->quote);
 
         $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
@@ -96,8 +106,19 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $support = $this->createMock(ProductSupport::class);
         $support->method('isSupported')->willReturn($supported);
-        $customerSession = $this->createMock(CustomerSession::class);
+        $customerSession = $this->getMockBuilder(CustomerSession::class)->disableOriginalConstructor()
+            ->addMethods(['getAffirmExpressPdpQuote', 'setAffirmExpressPdpQuote'])
+            ->onlyMethods(['getCustomerGroupId'])->getMock();
         $customerSession->method('getCustomerGroupId')->willReturn(2);
+        $customerSession->method('getAffirmExpressPdpQuote')->willReturnCallback(function () {
+            return $this->sessionData;
+        });
+        $customerSession->method('setAffirmExpressPdpQuote')->willReturnCallback(function ($value) use ($customerSession) {
+            $this->sessionData = $value;
+            return $customerSession;
+        });
+        $formKeyValidator = $this->createMock(FormKeyValidator::class);
+        $formKeyValidator->method('validate')->willReturn($formKeyValid);
         $this->urlBuilder = $this->createMock(UrlInterface::class);
         $this->optionsProcessor = $this->createMock(CartItemOptionsProcessor::class);
 
@@ -112,7 +133,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
             $support,
             $customerSession,
             $this->urlBuilder,
-            $this->optionsProcessor
+            $this->optionsProcessor,
+            $formKeyValidator,
+            $this->createMock(RequestInterface::class)
         );
     }
 
@@ -122,6 +145,62 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $this->cartRepository->expects($this->never())->method('save');
 
         $this->expectException(LocalizedException::class);
+        $manager->initProductCheckout($this->item());
+    }
+
+    public function testRefusesACallWithoutTheFormKeyOfTheSession(): void
+    {
+        $manager = $this->manager(true, null, true, true, false);
+        $this->guestCartManagement->expects($this->never())->method('createEmptyCart');
+        $this->cartRepository->expects($this->never())->method('save');
+
+        $this->expectException(LocalizedException::class);
+        $manager->initProductCheckout($this->item());
+    }
+
+    public function testTheSameItemFromTheSameSessionReusesItsQuote(): void
+    {
+        $manager = $this->manager();
+        $this->optionsProcessor->method('getBuyRequest')->willReturn(new DataObject(['qty' => 2.0]));
+        $this->quote->method('getIsActive')->willReturn(true);
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+        $this->guestCartManagement->expects($this->once())->method('createEmptyCart');
+
+        $manager->initProductCheckout($this->item());
+        $result = json_decode($manager->initProductCheckout($this->item()), true);
+
+        $this->assertNotEmpty($result['merchant_urls']);
+    }
+
+    public function testADifferentQuantityGetsAQuoteOfItsOwn(): void
+    {
+        $manager = $this->manager();
+        $this->optionsProcessor->method('getBuyRequest')->willReturnCallback(function ($type, $item) {
+            return new DataObject(['qty' => $item->getQty()]);
+        });
+        $this->quote->method('getIsActive')->willReturn(true);
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+        $this->guestCartManagement->expects($this->exactly(2))->method('createEmptyCart');
+
+        $manager->initProductCheckout($this->item(1.0));
+        $manager->initProductCheckout($this->item(2.0));
+    }
+
+    public function testAQuoteThatIsNoLongerActiveIsNotReused(): void
+    {
+        $manager = $this->manager();
+        $this->optionsProcessor->method('getBuyRequest')->willReturn(new DataObject(['qty' => 2.0]));
+        $this->quote->method('getIsActive')->willReturn(false);
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+        $this->guestCartManagement->expects($this->exactly(2))->method('createEmptyCart');
+
+        $manager->initProductCheckout($this->item());
         $manager->initProductCheckout($this->item());
     }
 

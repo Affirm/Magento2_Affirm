@@ -6,6 +6,8 @@ use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -58,6 +60,12 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var CartItemOptionsProcessor */
     private $cartItemOptionsProcessor;
 
+    /** @var FormKeyValidator */
+    private $formKeyValidator;
+
+    /** @var RequestInterface */
+    private $request;
+
     /**
      * @param Config $config
      * @param ProductRepositoryInterface $productRepository
@@ -70,6 +78,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param CustomerSession $customerSession
      * @param UrlInterface $urlBuilder
      * @param CartItemOptionsProcessor $cartItemOptionsProcessor
+     * @param FormKeyValidator $formKeyValidator
+     * @param RequestInterface $request
      */
     public function __construct(
         Config $config,
@@ -82,7 +92,9 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         ProductSupport $productSupport,
         CustomerSession $customerSession,
         UrlInterface $urlBuilder,
-        CartItemOptionsProcessor $cartItemOptionsProcessor
+        CartItemOptionsProcessor $cartItemOptionsProcessor,
+        FormKeyValidator $formKeyValidator,
+        RequestInterface $request
     ) {
         $this->config = $config;
         $this->productRepository = $productRepository;
@@ -95,6 +107,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $this->customerSession = $customerSession;
         $this->urlBuilder = $urlBuilder;
         $this->cartItemOptionsProcessor = $cartItemOptionsProcessor;
+        $this->formKeyValidator = $formKeyValidator;
+        $this->request = $request;
     }
 
     /**
@@ -105,25 +119,38 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         if (!$this->config->isExpressCheckoutPdpActive()) {
             throw new LocalizedException(__('Affirm Express Checkout is not available.'));
         }
+        // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
+        // the form_key query parameter), which ties the call to a session
+        if (!$this->formKeyValidator->validate($this->request)) {
+            throw new LocalizedException(__('Invalid form key. Please refresh the page and try again.'));
+        }
         $store = $this->storeManager->getStore();
         $product = $this->loadProduct($cartItem->getSku(), $store);
         $request = $this->buyRequest($product, $cartItem);
 
-        // A guest cart of its own, never put in the shopper's session: Magento would take a logged in customer's
-        // newest active quote for their cart. It comes with the store, both addresses (totals are collected per
-        // address) and the guest flag; confirmation assigns the customer when their session is there.
-        $maskedId = $this->guestCartManagement->createEmptyCart();
-        $quote = $this->guestCartRepository->get($maskedId);
-        // The shopper's group, so prices are the ones the page showed
-        $quote->setData('customer_group_id', (int)$this->customerSession->getCustomerGroupId());
+        $signature = md5(json_encode([(int)$product->getId(), $request->toArray()]));
+        $quote = $this->reusableQuote($signature);
+        if ($quote) {
+            $maskedId = $this->customerSession->getAffirmExpressPdpQuote()['cart_id'];
+        } else {
+            // A guest cart of its own, never put in the shopper's session: Magento would take a logged in
+            // customer's newest active quote for their cart. It comes with the store, both addresses (totals are
+            // collected per address) and the guest flag; confirmation assigns the customer when their session is
+            // there.
+            $maskedId = $this->guestCartManagement->createEmptyCart();
+            $quote = $this->guestCartRepository->get($maskedId);
+            // The shopper's group, so prices are the ones the page showed
+            $quote->setData('customer_group_id', (int)$this->customerSession->getCustomerGroupId());
 
-        $item = $quote->addProduct($product, $request);
-        if (is_string($item)) {
-            // Out of stock, quantity limits and options that are required but missing come back as text
-            throw new LocalizedException(__($item));
+            $item = $quote->addProduct($product, $request);
+            if (is_string($item)) {
+                // Out of stock, quantity limits and options that are required but missing come back as text
+                throw new LocalizedException(__($item));
+            }
         }
         $quote->collectTotals();
         $this->cartRepository->save($quote);
+        $this->customerSession->setAffirmExpressPdpQuote(['signature' => $signature, 'cart_id' => $maskedId]);
 
         $checkout = json_decode($this->checkoutManager->initCheckoutForQuote($quote, true), true);
         if (empty($checkout['express_checkout'])) {
@@ -139,6 +166,30 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         ];
 
         return json_encode($checkout);
+    }
+
+    /**
+     * The quote this session started for the same product, quantity and options, if it can still be bought. Repeated
+     * clicks and retries reuse it, so a session does not leave a quote behind on every call; one that is used,
+     * expired or taken by a customer is left alone, and a different item gets a new quote.
+     *
+     * @param string $signature
+     * @return \Magento\Quote\Model\Quote|null
+     */
+    private function reusableQuote($signature)
+    {
+        // The masked id of the quote this session started and a signature of the item it holds
+        $saved = $this->customerSession->getAffirmExpressPdpQuote();
+        if (!is_array($saved) || ($saved['signature'] ?? null) !== $signature || empty($saved['cart_id'])) {
+            return null;
+        }
+        try {
+            $quote = $this->guestCartRepository->get((string)$saved['cart_id']);
+        } catch (NoSuchEntityException $e) {
+            return null;
+        }
+
+        return $quote->getIsActive() && !$quote->getCustomerId() ? $quote : null;
     }
 
     /**
