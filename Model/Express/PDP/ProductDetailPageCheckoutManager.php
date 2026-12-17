@@ -143,8 +143,9 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $request = $this->buyRequest($product, $cartItem);
 
         $signature = md5(json_encode([(int)$product->getId(), $request->toArray()]));
-        $quote = $this->cachedQuote($signature);
-        if ($quote) {
+        $cachedQuote = $this->cachedQuote($signature);
+        if ($cachedQuote) {
+            $quote = $cachedQuote;
             $maskedId = $this->customerSession->getAffirmExpressPdpQuote()['cart_id'];
         } else {
             // A guest cart of its own, never put in the shopper's session: Magento would take a logged in
