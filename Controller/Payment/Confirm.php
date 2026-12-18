@@ -162,7 +162,8 @@ class Confirm implements CsrfAwareActionInterface
         try {
             $quote = $this->guestCartRepository->get((string)$cartId);
         } catch (NoSuchEntityException $e) {
-            throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
+            // No cart has this id: a mistyped or made-up one, or one removed since. Not necessarily one that was used
+            throw new LocalizedException(__('We could not find an Affirm checkout for this cart.'));
         }
         // The repository returns the quote whether or not it is still active
         if (!$quote->getIsActive()) {
