@@ -9,7 +9,7 @@ use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Customer\Model\Session as CustomerSession;
-use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Webapi\Rest\Request;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
@@ -81,7 +81,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         bool $supported = true,
         bool $productExists = true,
         ?string $cookieFormKey = 'abc123',
-        ?string $sentFormKey = 'abc123'
+        ?string $sentFormKey = 'abc123',
+        ?string $origin = null,
+        ?string $referer = null
     ): ProductDetailPageCheckoutManager {
         $config = $this->createMock(Config::class);
         $config->method('isExpressCheckoutPdpActive')->willReturn($active);
@@ -130,9 +132,13 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         );
         $cookieManager = $this->createMock(CookieManagerInterface::class);
         $cookieManager->method('getCookie')->with('form_key')->willReturn($cookieFormKey);
-        $request = $this->createMock(RequestInterface::class);
+        $request = $this->createMock(Request::class);
         $request->method('getParam')->with('form_key')->willReturn($sentFormKey);
+        $request->method('getHeader')->willReturnCallback(
+            fn($name) => ['Origin' => $origin, 'Referer' => $referer][$name] ?? false
+        );
         $this->urlBuilder = $this->createMock(UrlInterface::class);
+        $this->urlBuilder->method('getBaseUrl')->willReturn('https://shop.example.com/');
         $this->optionsProcessor = $this->createMock(CartItemOptionsProcessor::class);
 
         return new ProductDetailPageCheckoutManager(
@@ -186,6 +192,49 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $this->expectException(LocalizedException::class);
         $manager->initProductCheckout($this->item());
+    }
+
+    public function testRefusesACallFromAnotherSite(): void
+    {
+        $manager = $this->manager(true, null, true, true, 'abc123', 'abc123', 'https://evil.example.org');
+        $this->cartRepository->expects($this->never())->method('save');
+        $this->logger->expects($this->once())->method('warning')->with($this->stringContains('another site'));
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Invalid request');
+        $manager->initProductCheckout($this->item());
+    }
+
+    public function testRefusesAnotherSiteNamedOnlyByTheReferer(): void
+    {
+        $manager = $this->manager(
+            true, null, true, true, 'abc123', 'abc123', null, 'https://evil.example.org/page'
+        );
+
+        $this->expectException(LocalizedException::class);
+        $manager->initProductCheckout($this->item());
+    }
+
+    public static function sameSiteSources(): array
+    {
+        return [
+            'origin' => ['https://shop.example.com', null],
+            'origin in other case' => ['https://SHOP.example.com', null],
+            'referer only' => [null, 'https://shop.example.com/product.html'],
+            'neither header' => [null, null],
+        ];
+    }
+
+    #[DataProvider('sameSiteSources')]
+    public function testAcceptsACallFromTheStoreItself(?string $origin, ?string $referer): void
+    {
+        $manager = $this->manager(true, null, true, true, 'abc123', 'abc123', $origin, $referer);
+        $this->optionsProcessor->method('getBuyRequest')->willReturn(new DataObject(['qty' => 2.0]));
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+
+        $this->assertNotEmpty(json_decode($manager->initProductCheckout($this->item()), true)['merchant_urls']);
     }
 
     public function testTheSameItemFromTheSameSessionReusesItsQuote(): void

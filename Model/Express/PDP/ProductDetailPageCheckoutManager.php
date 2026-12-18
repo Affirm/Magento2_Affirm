@@ -7,12 +7,12 @@ use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Stdlib\CookieManagerInterface;
 use Magento\Framework\UrlInterface;
+use Magento\Framework\Webapi\Rest\Request;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\CartItemInterface;
 use Magento\Quote\Api\GuestCartManagementInterface;
@@ -64,7 +64,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var CookieManagerInterface */
     private $cookieManager;
 
-    /** @var RequestInterface */
+    /** @var Request */
     private $request;
 
     /** @var Logger */
@@ -83,7 +83,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param UrlInterface $urlBuilder
      * @param CartItemOptionsProcessor $cartItemOptionsProcessor
      * @param CookieManagerInterface $cookieManager
-     * @param RequestInterface $request
+     * @param Request $request
      * @param Logger $logger
      */
     public function __construct(
@@ -99,7 +99,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         UrlInterface $urlBuilder,
         CartItemOptionsProcessor $cartItemOptionsProcessor,
         CookieManagerInterface $cookieManager,
-        RequestInterface $request,
+        Request $request,
         Logger $logger
     ) {
         $this->config = $config;
@@ -127,6 +127,13 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
             // Answered as a missing resource (404) rather than an error, as if the route were not there
             $this->logger->warning('Affirm express product checkout refused: the product page button is disabled');
             throw new NoSuchEntityException(__('Affirm Express Checkout is not available.'));
+        }
+        // A browser says which page it is calling from; one on another site is refused
+        if (!$this->isSameOrigin()) {
+            $this->logger->warning('Affirm express product checkout refused: the call comes from another site', [
+                'origin' => (string)($this->request->getHeader('Origin') ?: $this->request->getHeader('Referer'))
+            ]);
+            throw new LocalizedException(__('Invalid request. Please refresh the page and try again.'));
         }
         // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
         // the form_key query parameter) and checks it against the form_key cookie of the same browser. Magento's
@@ -189,6 +196,35 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         ];
 
         return json_encode($checkout);
+    }
+
+    /**
+     * Whether the Origin header (the Referer when there is none) names this store's own host. Browsers always send
+     * one of them with a POST and a page cannot change it, so this refuses a call made from another site. A script
+     * can send any value, so it is no defence against one; and a call with neither header is let through, as some
+     * privacy tools strip both.
+     *
+     * @return bool
+     */
+    private function isSameOrigin()
+    {
+        $source = $this->request->getHeader('Origin') ?: $this->request->getHeader('Referer');
+        if (!is_string($source) || $source === '') {
+            return true;
+        }
+        $host = parse_url($source, PHP_URL_HOST);
+        if (!is_string($host)) {
+            return false;
+        }
+        $allowed = [];
+        foreach ([[], ['_secure' => true], ['_secure' => false]] as $params) {
+            $allowedHost = parse_url((string)$this->urlBuilder->getBaseUrl($params), PHP_URL_HOST);
+            if (is_string($allowedHost)) {
+                $allowed[] = strtolower($allowedHost);
+            }
+        }
+
+        return in_array(strtolower($host), $allowed, true);
     }
 
     /**
