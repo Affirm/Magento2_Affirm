@@ -178,6 +178,34 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      */
     public function initCheckout($express = false)
     {
+        return $this->buildCheckout($express);
+    }
+
+    /**
+     * Init checkout for a quote that is not the shopper's cart (the product page Express button buys from a quote
+     * of its own). Not part of the web API interface, so a request cannot choose the quote.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param bool $express True only when started from the Express Checkout button
+     * @return string
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    public function initCheckoutForQuote($quote, $express = true)
+    {
+        $this->quote = $quote;
+        // The financing program is chosen from the quote's products, categories and total
+        $this->helper->quote = $quote;
+
+        return $this->buildCheckout($express);
+    }
+
+    /**
+     * @param bool $express True only when started from the Express Checkout button
+     * @return string
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    private function buildCheckout($express)
+    {
         // collection totals before submit
         $this->quote->collectTotals();
         $this->quote->reserveOrderId();

@@ -45,6 +45,8 @@ use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Quote\Api\GuestCartRepositoryInterface;
 
 
 /**
@@ -95,6 +97,11 @@ class Confirm implements CsrfAwareActionInterface
      */
     public $checkout;
 
+    /**
+     * @var GuestCartRepositoryInterface
+     */
+    public $guestCartRepository;
+
 
     /**
      * Inject objects to the Confirm action
@@ -111,8 +118,10 @@ class Confirm implements CsrfAwareActionInterface
         ResultFactory $resultFactory,
         MessageManagerInterface $messageManager,
         EventManagerInterface $_eventManager,
-        RequestInterface $request
+        RequestInterface $request,
+        GuestCartRepositoryInterface $guestCartRepository
     ) {
+        $this->guestCartRepository = $guestCartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
@@ -140,6 +149,36 @@ class Confirm implements CsrfAwareActionInterface
     }      
 
     /**
+     * The quote of a product page Express purchase, named by its masked id in the confirmation URL (the internal
+     * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
+     * carry the session at all.
+     *
+     * @param string $cartId The express_cart_id of the confirmation URL
+     * @return \Magento\Quote\Model\Quote
+     * @throws LocalizedException When it names a quote that cannot be used
+     */
+    private function loadProductQuote($cartId)
+    {
+        try {
+            $quote = $this->guestCartRepository->get((string)$cartId);
+        } catch (NoSuchEntityException $e) {
+            // No cart has this id: a mistyped or made-up one, or one removed since. Not necessarily one that was used
+            throw new LocalizedException(__('We could not find an Affirm checkout for this cart.'));
+        }
+        // The repository returns the quote whether or not it is still active
+        if (!$quote->getIsActive()) {
+            throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
+        }
+        // The init route makes a guest quote, never put in anyone's session, so a quote with a customer was not made
+        // by it (or was taken since): it is refused rather than placed for that customer. A logged in shopper is
+        // assigned to the quote only afterwards, by useExpressProductQuote().
+        if ($quote->getCustomerId()) {
+            throw new LocalizedException(__('This Affirm checkout can no longer be used. Please start again.'));
+        }
+        return $quote;
+    }
+
+    /**
      * Dispatch request
      *
      * @return void
@@ -149,11 +188,28 @@ class Confirm implements CsrfAwareActionInterface
     {
     
         $token = $this->request->getPostValue('checkout_token');
+        // Set by a product page Express purchase only
+        $cartId = $this->request->getParam('express_cart_id');
+        $isProductDetailCheckout = $cartId !== null;
         /** @var \Magento\Framework\Controller\Result\Redirect $resultRedirect */
         $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
         if ($token) {
             try {
+                $cartQuoteId = null;
+                if ($isProductDetailCheckout) {
+                    // The shopper's own cart, if the session has one: the order is not placed from it
+                    $cartQuoteId = $this->quote->getItemsCount() ? $this->quote->getId() : null;
+                    $productQuote = $this->loadProductQuote($cartId);
+                    $this->checkout->useExpressProductQuote($productQuote);
+                    $this->quote = $productQuote;
+                }
                 $this->checkout->place($token);
+                if ($isProductDetailCheckout && $cartQuoteId) {
+                    // The success page clears the session's quote; the cart comes back after that
+                    // with the quote of this order, so only this order's success page puts it back
+                    $this->checkoutSession->setAffirmExpressRestoreQuoteId($cartQuoteId)
+                        ->setAffirmExpressOrderQuoteId($this->quote->getId());
+                }
                 // prepare session to success or cancellation page
                 $this->checkoutSession->clearHelperData();
 
