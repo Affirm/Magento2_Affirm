@@ -34,10 +34,25 @@
             </block>
         </referenceContainer>
         <referenceBlock name="product.info.addtocart">
+            <!-- A child of the add to cart block is printed in its row, after the Add to Cart button -->
+            <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button" template="Astound_Affirm::product/express-button.phtml" before="-">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
+                </arguments>
+            </block>
             <block class="Astound\Affirm\Block\Promotion\Banners" name="bml.right.banner.top" template="Astound_Affirm::promotion/bml.phtml" after="-">
                 <arguments>
                     <argument name="section" xsi:type="string">product</argument>
                     <argument name="position" xsi:type="number">2</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+        <!-- Products with options (configurable, custom options) print their add to cart row from this block instead
+             of product.info.addtocart; the two are never both on a page -->
+        <referenceBlock name="product.info.addtocart.additional">
+            <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button.additional" template="Astound_Affirm::product/express-button.phtml" before="-">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
                 </arguments>
             </block>
         </referenceBlock>

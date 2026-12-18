@@ -1,7 +1,8 @@
 /**
- * Affirm Express Checkout button shown in the minicart and on the cart page under "Go to Checkout".
- * Runs outside the checkout page, so it does not use the checkout quote model or
- * window.checkoutConfig; config comes from the cart page (cart button) or window.checkout.affirmExpress (minicart).
+ * Affirm Express Checkout button shown in the minicart, on the cart page under "Go to Checkout" and on the
+ * product page. Runs outside the checkout page, so it does not use the checkout quote model or
+ * window.checkoutConfig; config comes from the page itself (cart and product page buttons) or
+ * window.checkout.affirmExpress (minicart).
  */
 define([
     'uiComponent',
@@ -10,9 +11,16 @@ define([
     'mage/storage',
     'mage/translate',
     'Magento_Customer/js/customer-data',
-    'Astound_Affirm/js/model/affirm-sdk'
+    'Astound_Affirm/js/model/affirm-sdk',
+    // Adds $.fn.valid(), which checks the product form on the product page
+    'jquery/validate',
+    // Adds $.mage.cookies, which has the form key the product page call sends; no argument, so it goes last
+    'mage/cookies'
 ], function (Component, $, url, storage, $t, customerData, affirmSdk) {
     'use strict';
+
+    // Prefix of what the button writes to the browser console, so it can be told from the page's other messages
+    var LOG_PREFIX = 'Affirm Express:';
 
     // The promo refresh is page-wide, so the minicart and cart buttons together subscribe to cart changes once
     var promoSubscribed = false;
@@ -20,9 +28,10 @@ define([
     return Component.extend({
         defaults: {
             template: 'Astound_Affirm/minicart/express-button',
-            // 'minicart' or 'cart': which "Enable button in ..." setting controls this instance
+            // 'minicart', 'cart' or 'pdp': which "Enable button ..." setting controls this instance
             location: 'minicart',
-            // The button's config. The cart page gives it here; the minicart's comes from window.checkout.affirmExpress
+            // The button's config. The cart and product pages give it here; the minicart's comes from
+            // window.checkout.affirmExpress
             expressConfig: null
         },
 
@@ -97,7 +106,7 @@ define([
 
         /**
          * Markup configured in Stores > Configuration > Sales > Payment Methods > Affirm
-         * ("Mini Shopping Cart layout" or "Shopping Cart layout", by location).
+         * ("Mini Shopping Cart layout", "Shopping Cart layout" or "Product Page layout", by location).
          * Rendered with Knockout bindings applied, so it can use isVisible() and startExpressCheckout().
          *
          * Empty when Express or the button is off: the component is registered on every page and
@@ -112,19 +121,147 @@ define([
                 return '';
             }
 
+            if (this.location === 'pdp') {
+                return expressConfig.pdpLayout;
+            }
+
             return this.location === 'cart' ? expressConfig.cartLayout : expressConfig.layout;
         },
 
         /**
-         * Only shown when Express Checkout is active and the cart has items.
+         * Only shown when Express Checkout is active and, except on the product page, the cart has items.
          *
          * @return {Boolean}
          */
         isVisible: function () {
-            var cart = customerData.get('cart')();
+            var cart;
             var expressConfig = this.getExpressConfig();
 
+            if (this.location === 'pdp') {
+                return !!expressConfig && !!expressConfig.pdpActive;
+            }
+            cart = customerData.get('cart')();
+
             return !!expressConfig && !!expressConfig[this.location + 'Active'] && !!cart.summary_count && !!cart.possible_onepage_checkout;
+        },
+
+        /**
+         * The product form: the one the button is printed in, then Magento's own by id. A bundle's button is
+         * printed outside the form, which the id finds.
+         *
+         * @return {jQuery} Empty when the page has no product form
+         */
+        getProductForm: function () {
+            var form = $('#affirm-express-pdp').closest('form');
+
+            return form.length ? form : $('#product_addtocart_form');
+        },
+
+        /**
+         * The item the cart API takes (sku, qty and product_option) for what the shopper chose in the product form:
+         * super_attribute[id] is a configurable option, bundle_option[id] and bundle_option_qty[id] a bundle's, and
+         * options[id] a custom option (a list of values for a checkbox or a multiple select).
+         *
+         * @param {jQuery} form
+         * @param {String} sku
+         * @return {Object}
+         */
+        getCartItem: function (form, sku) {
+            var item = {sku: sku, qty: 1};
+            var configurable = [];
+            var bundle = {};
+            var custom = {};
+            var extension = {};
+            var bundleOptions = [];
+            var customOptions = [];
+
+            $.each(form.serializeArray(), function (index, field) {
+                var name = field.name;
+                var value = field.value;
+                var match;
+
+                if (name === 'qty') {
+                    item.qty = parseFloat(value) || 0;
+                } else if ((match = name.match(/^super_attribute\[(\d+)\]$/)) && value !== '') {
+                    configurable.push({option_id: parseInt(match[1], 10), option_value: parseInt(value, 10)});
+                } else if ((match = name.match(/^bundle_option\[(\d+)\](\[\])?$/)) && value !== '') {
+                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
+                    bundle[match[1]].selections.push(parseInt(value, 10));
+                } else if ((match = name.match(/^bundle_option_qty\[(\d+)\]$/))) {
+                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
+                    bundle[match[1]].qty = parseFloat(value) || 1;
+                } else if ((match = name.match(/^options\[(\d+)\](\[\])?$/)) && value !== '') {
+                    custom[match[1]] = custom[match[1]] !== undefined ? custom[match[1]] + ',' + value : value;
+                }
+            });
+
+            $.each(bundle, function (optionId, option) {
+                if (option.selections.length) {
+                    bundleOptions.push({
+                        option_id: parseInt(optionId, 10),
+                        option_qty: option.qty,
+                        option_selections: option.selections
+                    });
+                }
+            });
+            $.each(custom, function (optionId, value) {
+                customOptions.push({option_id: parseInt(optionId, 10), option_value: value});
+            });
+
+            if (configurable.length) {
+                extension.configurable_item_options = configurable;
+            }
+            if (bundleOptions.length) {
+                extension.bundle_options = bundleOptions;
+            }
+            if (customOptions.length) {
+                extension.custom_options = customOptions;
+            }
+            if (!$.isEmptyObject(extension)) {
+                item.product_option = {extension_attributes: extension};
+            }
+
+            return item;
+        },
+
+        /**
+         * The server call that starts the checkout. On the product page it sends the item the shopper chose in the
+         * product form (quantity and options) and the server buys only that product; elsewhere it starts from the
+         * shopper's cart.
+         *
+         * @return {jqXHR|null} null when the product form is missing or not valid; Magento shows the messages of an
+         *     invalid form
+         */
+        initCheckout: function () {
+            var expressConfig = this.getExpressConfig();
+            var form;
+
+            if (this.location !== 'pdp') {
+                return storage.post(
+                    url.build('rest/' + expressConfig.storeCode + '/V1/affirm/order/init'),
+                    JSON.stringify({express: true})
+                );
+            }
+            form = this.getProductForm();
+            if (!form.length) {
+                // Without it the server would buy one of the product with none of the chosen options
+                console.error(LOG_PREFIX, 'the product form was not found, so the checkout was not started');
+                this.showError();
+
+                return null;
+            }
+            if (!form.valid()) {
+                console.warn(LOG_PREFIX, 'the product form is not valid, so the checkout was not started');
+
+                return null;
+            }
+
+            return storage.post(
+                // The form key ties the call to the shopper's session; the server refuses the route without it
+                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit?form_key=' +
+                    encodeURIComponent($.mage.cookies.get('form_key') || '')),
+                JSON.stringify({cartItem: this.getCartItem(form, expressConfig.sku)})
+            );
         },
 
         /**
@@ -132,22 +269,32 @@ define([
          */
         startExpressCheckout: function () {
             var self = this;
-            var expressConfig = this.getExpressConfig();
+            var request;
 
             $('body').trigger('processStart');
-            storage.post(
-                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/order/init'),
-                JSON.stringify({express: true})
-            ).done(function (response) {
+            request = this.initCheckout();
+            if (!request) {
+                $('body').trigger('processStop');
+
+                return;
+            }
+            request.done(function (response) {
                 var result;
 
                 try {
                     result = typeof response === 'string' ? JSON.parse(response) : response;
                     self.openAffirm(result);
                 } catch (e) {
+                    console.error(LOG_PREFIX, 'the response cannot be used to open Affirm', e, response);
                     self.showError();
                 }
-            }).fail(function () {
+            }).fail(function (jqXHR) {
+                console.error(
+                    LOG_PREFIX,
+                    'the request to start the checkout failed',
+                    jqXHR.status,
+                    jqXHR.responseJSON ? jqXHR.responseJSON.message : jqXHR.statusText
+                );
                 self.showError();
             }).always(function () {
                 $('body').trigger('processStop');
@@ -169,7 +316,8 @@ define([
             }
             this.loadSdk(expressConfig);
             checkout = {
-                merchant: expressConfig.merchant,
+                // The product page buy has its own confirmation and cancel URLs, which identify its quote
+                merchant: $.extend({}, expressConfig.merchant, result.merchant_urls || {}),
                 config: {financial_product_key: null},
                 // Enterprise returns gift wrapping and printed cards separately; the standard checkout adds them too
                 items: result.items.concat(result.wrapped_items || []),

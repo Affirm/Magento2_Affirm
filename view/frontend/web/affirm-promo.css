@@ -196,3 +196,107 @@
     font-size: 1.2rem;
     margin: 6px 0 0;
 }
+
+/*
+ * Product page: the Express button in the Add to Cart row, the same height and half of the width each.
+ * The add to cart block prints it after the Add to Cart button, inside the same ".actions" element, often with
+ * other buttons between the two (PayPal, instant purchase); "order" puts the two side by side and the others on
+ * lines of their own below.
+ */
+.box-tocart .actions:has(> .affirm-express-pdp) {
+    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > * {
+    flex: 0 0 100%;
+    order: 3;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > .action.tocart,
+.box-tocart .actions:has(> .affirm-express-pdp) > .affirm-express-pdp {
+    flex: 1 1 140px;
+    margin: 0;
+    min-width: 0;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > .action.tocart {
+    order: 1;
+}
+
+.box-tocart .actions:has(> .affirm-express-pdp) > .affirm-express-pdp {
+    order: 2;
+}
+
+.affirm-express-pdp {
+    display: flex;
+}
+
+/* The markup is printed inside the minicart template's wrapper, which would otherwise shrink to its content */
+.affirm-express-pdp > .affirm-express-minicart {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.affirm-express-pdp .affirm-express-checkout-pdp {
+    display: flex;
+    flex: 1;
+    margin: 0;
+    min-width: 0;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button {
+    background: #0a0a33;
+    border-radius: 3px;
+    flex: 1;
+    gap: 5px;
+    height: auto;
+    min-height: 44px;
+    padding: 0 17px;
+    width: auto;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button:hover,
+.affirm-express-checkout-pdp .affirm-express-checkout-button:focus {
+    background: #0a0a33;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button img {
+    height: 21px;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-text {
+    color: #fff;
+    font-size: 1.6rem;
+    font-weight: 700;
+}
+
+/*
+ * Product page: the text and the logo sit on one baseline, as on the cart page. Centring them in a flex row lines
+ * up the middles of the two, and the logo's arc makes its lettering look lower than the text, so lay them out
+ * inline instead.
+ */
+.affirm-express-checkout-pdp .affirm-express-checkout-button {
+    display: block;
+    line-height: 44px;
+    text-align: center;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-button img {
+    display: inline;
+    vertical-align: baseline;
+    width: auto;
+}
+
+.affirm-express-checkout-pdp .affirm-express-checkout-text {
+    margin-right: 5px;
+}
+
+.affirm-express-style-logo-only .affirm-express-checkout-button img {
+    height: 24px;
+    vertical-align: middle;
+}
