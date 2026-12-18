@@ -169,6 +169,9 @@ class Confirm implements CsrfAwareActionInterface
         if (!$quote->getIsActive()) {
             throw new LocalizedException(__('This Affirm checkout has already been used or has expired.'));
         }
+        // The init route makes a guest quote, never put in anyone's session, so a quote with a customer was not made
+        // by it (or was taken since): it is refused rather than placed for that customer. A logged in shopper is
+        // assigned to the quote only afterwards, by useExpressProductQuote().
         if ($quote->getCustomerId()) {
             throw new LocalizedException(__('This Affirm checkout is not valid. Please try again.'));
         }
