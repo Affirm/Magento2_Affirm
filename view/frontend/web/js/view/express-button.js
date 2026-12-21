@@ -12,11 +12,12 @@ define([
     'mage/translate',
     'Magento_Customer/js/customer-data',
     'Astound_Affirm/js/model/affirm-sdk',
+    'Astound_Affirm/js/model/express-cart-item',
     // Adds $.fn.valid(), which checks the product form on the product page
     'jquery/validate',
     // Adds $.mage.cookies, which has the form key the product page call sends; no argument, so it goes last
     'mage/cookies'
-], function (Component, $, url, storage, $t, customerData, affirmSdk) {
+], function (Component, $, url, storage, $t, customerData, affirmSdk, expressCartItem) {
     'use strict';
 
     // Prefix of what the button writes to the browser console, so it can be told from the page's other messages
@@ -158,70 +159,15 @@ define([
         },
 
         /**
-         * The item the cart API takes (sku, qty and product_option) for what the shopper chose in the product form:
-         * super_attribute[id] is a configurable option, bundle_option[id] and bundle_option_qty[id] a bundle's, and
-         * options[id] a custom option (a list of values for a checkbox or a multiple select).
+         * The item the cart API takes (sku, qty and product_option) for what the shopper chose in the product form,
+         * worked out by the express-cart-item model.
          *
          * @param {jQuery} form
          * @param {String} sku
          * @return {Object}
          */
         getCartItem: function (form, sku) {
-            var item = {sku: sku, qty: 1};
-            var configurable = [];
-            var bundle = {};
-            var custom = {};
-            var extension = {};
-            var bundleOptions = [];
-            var customOptions = [];
-
-            $.each(form.serializeArray(), function (index, field) {
-                var name = field.name;
-                var value = field.value;
-                var match;
-
-                if (name === 'qty') {
-                    item.qty = parseFloat(value) || 0;
-                } else if ((match = name.match(/^super_attribute\[(\d+)\]$/)) && value !== '') {
-                    configurable.push({option_id: parseInt(match[1], 10), option_value: parseInt(value, 10)});
-                } else if ((match = name.match(/^bundle_option\[(\d+)\](\[\])?$/)) && value !== '') {
-                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
-                    bundle[match[1]].selections.push(parseInt(value, 10));
-                } else if ((match = name.match(/^bundle_option_qty\[(\d+)\]$/))) {
-                    bundle[match[1]] = bundle[match[1]] || {selections: [], qty: 1};
-                    bundle[match[1]].qty = parseFloat(value) || 1;
-                } else if ((match = name.match(/^options\[(\d+)\](\[\])?$/)) && value !== '') {
-                    custom[match[1]] = custom[match[1]] !== undefined ? custom[match[1]] + ',' + value : value;
-                }
-            });
-
-            $.each(bundle, function (optionId, option) {
-                if (option.selections.length) {
-                    bundleOptions.push({
-                        option_id: parseInt(optionId, 10),
-                        option_qty: option.qty,
-                        option_selections: option.selections
-                    });
-                }
-            });
-            $.each(custom, function (optionId, value) {
-                customOptions.push({option_id: parseInt(optionId, 10), option_value: value});
-            });
-
-            if (configurable.length) {
-                extension.configurable_item_options = configurable;
-            }
-            if (bundleOptions.length) {
-                extension.bundle_options = bundleOptions;
-            }
-            if (customOptions.length) {
-                extension.custom_options = customOptions;
-            }
-            if (!$.isEmptyObject(extension)) {
-                item.product_option = {extension_attributes: extension};
-            }
-
-            return item;
+            return expressCartItem(form.serializeArray(), sku);
         },
 
         /**
