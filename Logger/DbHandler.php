@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 namespace Astound\Affirm\Logger;
 
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\StoreManagerInterface;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Logger;
 
 /**
- * Persists Affirm warning-level (and above) log records to the astound_affirm_log table
+ * Persists Affirm log records at or above the level set in the admin (warning by default) to the astound_affirm_log table
  * so merchants can review them in the admin panel.
  *
  * Works with Monolog 2 (array records) and Monolog 3 (LogRecord, which is ArrayAccess).
@@ -17,6 +18,11 @@ use Monolog\Logger;
  */
 class DbHandler extends AbstractProcessingHandler
 {
+    /**
+     * Admin setting: the lowest level that is stored (a Monolog level number; 0 stores nothing)
+     */
+    public const CONFIG_PATH_LEVEL = 'payment/affirm_gateway/error_log_level';
+
     public const MAX_MESSAGE_LENGTH = 65000;
     public const MAX_CONTEXT_LENGTH = 1000000;
 
@@ -39,20 +45,66 @@ class DbHandler extends AbstractProcessingHandler
     private $storeManager;
 
     /**
+     * @var ScopeConfigInterface
+     */
+    private $scopeConfig;
+
+    /**
+     * @var int
+     */
+    private $defaultLevel;
+
+    /**
      * @param ResourceConnection $resource
      * @param StoreManagerInterface $storeManager
-     * @param int $level
+     * @param ScopeConfigInterface $scopeConfig
+     * @param int $level The level used when the setting is empty or not a level
      * @param bool $bubble
      */
     public function __construct(
         ResourceConnection $resource,
         StoreManagerInterface $storeManager,
+        ScopeConfigInterface $scopeConfig,
         $level = Logger::WARNING,
         bool $bubble = true
     ) {
         parent::__construct($level, $bubble);
         $this->resource = $resource;
         $this->storeManager = $storeManager;
+        $this->scopeConfig = $scopeConfig;
+        $this->defaultLevel = (int)$level;
+    }
+
+    /**
+     * Whether the record is at or above the level set in the admin (Affirm > Error log level), read on every record
+     * so a change applies at once.
+     *
+     * @param array|\Monolog\LogRecord $record
+     * @return bool
+     */
+    public function isHandling($record): bool
+    {
+        $threshold = $this->getThreshold();
+
+        return $threshold > 0 && (int)$record['level'] >= $threshold;
+    }
+
+    /**
+     * @return int A Monolog level number, or 0 for "nothing is stored"
+     */
+    private function getThreshold(): int
+    {
+        try {
+            $value = $this->scopeConfig->getValue(self::CONFIG_PATH_LEVEL);
+        } catch (\Throwable $e) {
+            // Logging must never break a request: fall back to the default level
+            return $this->defaultLevel;
+        }
+        if (!is_scalar($value) || $value === '' || !ctype_digit((string)$value)) {
+            return $this->defaultLevel;
+        }
+
+        return (int)$value;
     }
 
     /**
