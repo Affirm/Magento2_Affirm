@@ -178,6 +178,35 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      */
     public function initCheckout($express = false)
     {
+        return $this->buildCheckout(express: $express, isShopperCart: true);
+    }
+
+    /**
+     * Init checkout for a quote that is not the shopper's cart (the product page Express button buys from a quote
+     * of its own). Not part of the web API interface, so a request cannot choose the quote.
+     *
+     * @param \Magento\Quote\Model\Quote $quote
+     * @param bool $express True only when started from the Express Checkout button
+     * @return string
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    public function initCheckoutForQuote($quote, $express = true)
+    {
+        $this->quote = $quote;
+        // The financing program is chosen from the quote's products, categories and total
+        $this->helper->quote = $quote;
+
+        return $this->buildCheckout(express: $express, isShopperCart: false);
+    }
+
+    /**
+     * @param bool $express True only when started from the Express Checkout button
+     * @param bool $isShopperCart False when the quote is not the one in the checkout session
+     * @return string
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    private function buildCheckout($express, $isShopperCart)
+    {
         // collection totals before submit
         $this->quote->collectTotals();
         $this->quote->reserveOrderId();
@@ -221,7 +250,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         }
         if ($this->productMetadata->getEdition() == 'Enterprise') {
             $giftWrapperItemsManager = $this->objectManager->create('Astound\Affirm\Api\GiftWrapManagerInterface');
-            $wrapped = $giftWrapperItemsManager->getWrapItems();
+            // The gift wrap manager reads the checkout session's cart, so it is skipped for any other quote
+            $wrapped = $isShopperCart ? $giftWrapperItemsManager->getWrapItems() : null;
             if ($wrapped) {
                 $response['wrapped_items'] = $wrapped;
             }

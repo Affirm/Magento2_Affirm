@@ -209,4 +209,63 @@ class AffirmCheckoutManagerExpressTest extends TestCase
         $this->assertArrayNotHasKey('express_checkout', $payload);
         $this->assertSame('USD', $payload['currency']);
     }
+
+    /**
+     * Build a manager on an Adobe Commerce store whose gift wrap manager reports one wrapped item, with the checkout
+     * session holding $sessionQuote.
+     */
+    private function enterpriseManager(Quote $sessionQuote): AffirmCheckoutManager
+    {
+        $giftWrap = $this->createMock(\Astound\Affirm\Api\GiftWrapManagerInterface::class);
+        $giftWrap->method('getWrapItems')->willReturn([['sku' => 'wrap']]);
+        $objectManager = $this->createMock(ObjectManagerInterface::class);
+        $objectManager->method('create')->willReturn($giftWrap);
+        $metadata = $this->createMock(ProductMetadataInterface::class);
+        $metadata->method('getEdition')->willReturn('Enterprise');
+        $session = $this->createMock(Session::class);
+        $session->method('getQuote')->willReturn($sessionQuote);
+        $affirmConfig = $this->createMock(Config::class);
+        $affirmConfig->method('isExpressCheckoutActive')->willReturn(true);
+        $affirmConfig->method('getCurrency')->willReturn('USD');
+
+        return new AffirmCheckoutManager(
+            $session,
+            $this->createMock(CartRepositoryInterface::class),
+            $metadata,
+            $this->createMock(ResourceInterface::class),
+            $objectManager,
+            $this->createMock(FinancingProgram::class),
+            $affirmConfig,
+            $this->createMock(Logger::class),
+            $this->createMock(Region::class),
+            $this->createMock(ImageHelper::class)
+        );
+    }
+
+    private function plainQuote(): Quote
+    {
+        $quote = $this->createMock(Quote::class);
+        $quote->method('getShippingAddress')->willReturn($this->createMock(Address::class));
+        $quote->method('getBillingAddress')->willReturn($this->createMock(Address::class));
+        $quote->method('getAllVisibleItems')->willReturn([]);
+
+        return $quote;
+    }
+
+    public function testTheShoppersCartGetsItsGiftWrapItems(): void
+    {
+        $payload = json_decode($this->enterpriseManager($this->plainQuote())->initCheckout(true), true);
+
+        $this->assertSame([['sku' => 'wrap']], $payload['wrapped_items']);
+    }
+
+    public function testAnotherQuoteDoesNotGetTheShoppersCartGiftWrapItems(): void
+    {
+        // The gift wrap manager reads the checkout session's cart, which is not the quote being checked out here
+        $manager = $this->enterpriseManager($this->plainQuote());
+
+        $payload = json_decode($manager->initCheckoutForQuote($this->plainQuote()), true);
+
+        $this->assertArrayNotHasKey('wrapped_items', $payload);
+    }
 }
