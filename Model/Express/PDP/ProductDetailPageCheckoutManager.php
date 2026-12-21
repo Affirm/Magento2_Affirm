@@ -136,7 +136,8 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
             throw new LocalizedException(__('Invalid request. Please refresh the page and try again.'));
         }
         // The route is anonymous and saves a quote, so it takes the form key of the page the shopper is on (sent as
-        // the form_key query parameter) and checks it against the form_key cookie of the same browser. Magento's
+        // the X-Form-Key header, which stays out of access logs and which another site cannot add to a form post
+        // or send across origins without a preflight) and checks it against the form_key cookie of the same browser. Magento's
         // own validator compares with the session's key, which the cookie only reaches in a storefront request, not
         // in this API call, so a shopper on a cached page would be refused.
         if (!$this->isFormKeyValid()) {
@@ -241,7 +242,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      */
     private function isFormKeyValid()
     {
-        $sent = $this->request->getParam('form_key');
+        $sent = $this->request->getHeader('X-Form-Key');
         $cookie = $this->cookieManager->getCookie('form_key');
 
         return is_string($sent) && $sent !== '' && is_string($cookie) && hash_equals($cookie, $sent);

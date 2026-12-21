@@ -24,7 +24,7 @@ use Magento\TestFramework\TestCase\WebapiAbstract;
  * REST tests of the product page Express Checkout route, POST /V1/affirm/checkout/express/PDPCheckoutInit.
  *
  * The route is anonymous and starts a checkout for the one product being viewed. It needs the form key of the page
- * both as the form_key query parameter and as the form_key cookie. Run with Magento's api-functional suite
+ * both as the X-Form-Key header and as the form_key cookie. Run with Magento's api-functional suite
  * (dev/tests/api-functional/phpunit_rest.xml); the module is installed under app/code or vendor and its Test/Api
  * directory is added to the suite.
  */
@@ -475,7 +475,7 @@ class ExpressProductCheckoutTest extends WebapiAbstract
     }
 
     /**
-     * Call the route with the form key query parameter and cookie of choice (null leaves it out) and give back the
+     * Call the route with the form key header and cookie of choice (null leaves it out) and give back the
      * HTTP status and message of the error.
      *
      * @param array $cartItem
@@ -507,9 +507,12 @@ class ExpressProductCheckoutTest extends WebapiAbstract
     private function serviceInfo(?string $formKey, ?string $cookie): array
     {
         $headers = $cookie === null ? [] : ['Cookie: form_key=' . $cookie];
+        if ($formKey !== null) {
+            $headers[] = 'X-Form-Key: ' . $formKey;
+        }
 
         return ['rest' => [
-            'resourcePath' => self::RESOURCE_PATH . ($formKey === null ? '' : '?form_key=' . urlencode($formKey)),
+            'resourcePath' => self::RESOURCE_PATH,
             'httpMethod' => Request::HTTP_METHOD_POST,
             'headers' => $headers
         ]];
@@ -524,13 +527,17 @@ class ExpressProductCheckoutTest extends WebapiAbstract
      */
     private function postWithSession(array $cartItem, ?string $session): array
     {
-        $url = rtrim(TESTS_BASE_URL, '/') . '/rest/default' . self::RESOURCE_PATH
-            . '?form_key=' . urlencode(self::FORM_KEY);
+        $url = rtrim(TESTS_BASE_URL, '/') . '/rest/default' . self::RESOURCE_PATH;
         $cookie = 'form_key=' . self::FORM_KEY . ($session ? '; ' . $session : '');
         $response = (new CurlClient())->postWithFullResponse(
             $url,
             json_encode(['cartItem' => $cartItem]),
-            ['Accept: application/json', 'Content-Type: application/json', 'Cookie: ' . $cookie]
+            [
+                'Accept: application/json',
+                'Content-Type: application/json',
+                'X-Form-Key: ' . self::FORM_KEY,
+                'Cookie: ' . $cookie
+            ]
         );
 
         $newSession = null;

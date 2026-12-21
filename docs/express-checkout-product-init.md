@@ -5,7 +5,7 @@ cart. The product page button (`js/view/express-button.js`) calls it, then opens
 
 | | |
 |---|---|
-| URL | `https://<store>/rest/<store_code>/V1/affirm/checkout/express/PDPCheckoutInit?form_key=<form key>` (`/rest/V1/...` for the default store view) |
+| URL | `https://<store>/rest/<store_code>/V1/affirm/checkout/express/PDPCheckoutInit` (`/rest/V1/...` for the default store view) |
 | Method | `POST` |
 | Auth | Anonymous (`etc/webapi.xml`, resource `anonymous`) |
 | Interface | `Astound\Affirm\Api\ExpressProductCheckoutInterface::initProductCheckout()` |
@@ -27,10 +27,10 @@ Headers:
 
 * `Content-Type: application/json`
 * `Cookie: form_key=<form key>`: the form key cookie of the page
+* `X-Form-Key: <form key>`: the same value, which the page's JavaScript reads from the cookie. A header, not a query
+  parameter, so it stays out of access and proxy logs
 * `Origin` (or `Referer`): a browser sends one of them with a POST. When present it must be on the store's own host.
   A call with neither is allowed.
-
-Query parameter: `form_key`, the same value as the cookie.
 
 Body: a `cartItem`, the item the cart API takes. Only the product's `sku`, the `qty` and the options are read; nothing
 else the page holds is trusted.
@@ -118,7 +118,7 @@ logger, which the Affirm error log viewer shows.
 |---|---|---|
 | `404` | `Affirm Express Checkout is not available.` | Express Checkout or the product page button is off |
 | `400` | `Invalid request. Please refresh the page and try again.` | `Origin`/`Referer` names another site |
-| `400` | `Invalid form key. Please refresh the page and try again.` | `form_key` parameter missing, empty or different from the cookie |
+| `400` | `Invalid form key. Please refresh the page and try again.` | `X-Form-Key` header missing, empty or different from the cookie |
 | `400` | `This product is not available.` | Unknown sku |
 | `400` | `This product cannot be bought with Affirm Express Checkout.` | Disabled, hidden or other-website product, an unsupported type or an unsupported custom option |
 | `400` | `Please enter a valid quantity.` | `qty` of 0 or less |

@@ -137,9 +137,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $cookieManager = $this->createMock(CookieManagerInterface::class);
         $cookieManager->method('getCookie')->with('form_key')->willReturn($cookieFormKey);
         $request = $this->createMock(Request::class);
-        $request->method('getParam')->with('form_key')->willReturn($sentFormKey);
         $request->method('getHeader')->willReturnCallback(
-            fn($name) => ['Origin' => $origin, 'Referer' => $referer][$name] ?? false
+            fn($name) => ['X-Form-Key' => $sentFormKey, 'Origin' => $origin, 'Referer' => $referer][$name] ?? false
         );
         $this->urlBuilder = $this->createMock(UrlInterface::class);
         $this->urlBuilder->method('getBaseUrl')->willReturn('https://shop.example.com/');
