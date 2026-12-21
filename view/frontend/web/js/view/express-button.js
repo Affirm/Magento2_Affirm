@@ -203,10 +203,13 @@ define([
             }
 
             return storage.post(
-                // The form key ties the call to the shopper's session; the server refuses the route without it
-                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit?form_key=' +
-                    encodeURIComponent($.mage.cookies.get('form_key') || '')),
-                JSON.stringify({cartItem: this.getCartItem(form, expressConfig.sku)})
+                url.build('rest/' + expressConfig.storeCode + '/V1/affirm/checkout/express/PDPCheckoutInit'),
+                JSON.stringify({cartItem: this.getCartItem(form, expressConfig.sku)}),
+                true,
+                'application/json',
+                // The form key ties the call to the shopper's session; the server refuses the route without it. It
+                // goes in a header rather than the URL, which would put it in access and proxy logs.
+                {'X-Form-Key': $.mage.cookies.get('form_key') || ''}
             );
         },
 
