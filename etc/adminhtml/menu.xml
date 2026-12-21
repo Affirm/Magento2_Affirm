@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
     <menu>
-        <add id="Astound_Affirm::logs" title="Affirm Error Logs" translate="title" module="Astound_Affirm" sortOrder="165" parent="Magento_Backend::stores" action="affirm/log/index" resource="Astound_Affirm::logs"/>
+        <add id="Astound_Affirm::logs" title="Affirm Error Logs" translate="title" module="Astound_Affirm" sortOrder="60" parent="Magento_Backend::system_tools" action="affirm/log/index" resource="Astound_Affirm::logs"/>
     </menu>
 </config>
