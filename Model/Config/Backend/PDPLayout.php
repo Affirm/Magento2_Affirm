@@ -64,13 +64,19 @@ class PDPLayout extends AbstractLayout
      *
      * @param string|null $style
      * @return string
+     * @throws \RuntimeException When the markup file is missing or cannot be read, rather than giving an empty
+     *     layout that would save and show as if it were the default
      */
     public static function getDefaultLayout($style = null)
     {
         $file = self::STYLE_FILES[$style] ?? self::DEFAULT_LAYOUT_FILE;
         $path = dirname(__DIR__, 3) . '/etc/express_checkout/' . $file;
+        $markup = is_readable($path) ? file_get_contents($path) : false;
+        if ($markup === false) {
+            throw new \RuntimeException(sprintf('The default product page layout file %s cannot be read.', $file));
+        }
 
-        return rtrim((string)file_get_contents($path));
+        return rtrim($markup);
     }
 
     /**

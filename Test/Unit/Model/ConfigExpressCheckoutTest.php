@@ -206,6 +206,15 @@ class ConfigExpressCheckoutTest extends TestCase
         $this->assertCount(3, array_unique($layouts));
     }
 
+    public function testEveryPdpStyleHasADefaultMarkupFileWithContent(): void
+    {
+        // A missing file makes getDefaultLayout() throw instead of giving an empty layout
+        foreach (array_keys(PDPLayout::STYLE_FILES) as $style) {
+            $this->assertNotSame('', PDPLayout::getDefaultLayout($style), $style);
+        }
+        $this->assertNotSame('', PDPLayout::getDefaultLayout());
+    }
+
     #[DataProvider('unknownStyles')]
     public function testUnknownMinicartStyleGivesTheFirstStyle(?string $stored): void
     {
