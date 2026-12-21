@@ -55,6 +55,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
     /** @var Logger|\PHPUnit\Framework\MockObject\MockObject */
     private $logger;
 
+    /** @var int The customer group of the shopper's session */
+    private $groupId = 2;
+
     /**
      * The item as the cart API takes it
      */
@@ -117,7 +120,8 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         // The session keeps the product page quote under a magic getter and setter, which only __call answers
         $customerSession = $this->getMockBuilder(CustomerSession::class)->disableOriginalConstructor()
             ->onlyMethods(['getCustomerGroupId', '__call'])->getMock();
-        $customerSession->method('getCustomerGroupId')->willReturn(2);
+        $this->groupId = 2;
+        $customerSession->method('getCustomerGroupId')->willReturnCallback(fn() => $this->groupId);
         $customerSession->method('__call')->willReturnCallback(
             function ($method, $args) use ($customerSession) {
                 if ($method === 'getAffirmExpressPdpQuote') {
@@ -267,6 +271,33 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
 
         $manager->initProductCheckout($this->item(1.0));
         $manager->initProductCheckout($this->item(2.0));
+    }
+
+    public function testALoginBetweenTwoCallsGetsAQuoteForTheNewGroup(): void
+    {
+        $manager = $this->manager();
+        $this->optionsProcessor->method('getBuyRequest')->willReturn(new DataObject(['qty' => 2.0]));
+        $this->quote->method('getIsActive')->willReturn(true);
+        $this->quote->method('addProduct')->willReturn(new \stdClass());
+        $this->checkoutManager->method('initCheckoutForQuote')
+            ->willReturn(json_encode(['express_checkout' => true]));
+        $groups = [];
+        $this->quote->method('setData')->willReturnCallback(function ($key, $value) use (&$groups) {
+            if ($key === 'customer_group_id') {
+                $groups[] = $value;
+            }
+            return $this->quote;
+        });
+        // A guest's quote, the same choice as a logged in shopper (group 1), and again as that shopper (reused)
+        $this->guestCartManagement->expects($this->exactly(2))->method('createEmptyCart');
+
+        $this->groupId = 0;
+        $manager->initProductCheckout($this->item());
+        $this->groupId = 1;
+        $manager->initProductCheckout($this->item());
+        $manager->initProductCheckout($this->item());
+
+        $this->assertSame([0, 1], $groups);
     }
 
     public function testADifferentSizeOrColourGetsAQuoteOfItsOwn(): void

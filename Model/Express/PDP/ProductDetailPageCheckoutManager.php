@@ -149,7 +149,10 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         $product = $this->loadProduct($cartItem->getSku(), $store);
         $request = $this->buyRequest($product, $cartItem);
 
-        $signature = md5(json_encode([(int)$product->getId(), $request->toArray()]));
+        // The group and the store are part of it: a quote holds the prices of the group and store it was made for, so
+        // one started as a guest, or in another store view, is not reused after logging in or switching
+        $groupId = (int)$this->customerSession->getCustomerGroupId();
+        $signature = md5(json_encode([(int)$product->getId(), $request->toArray(), $groupId, (int)$store->getId()]));
         $cachedQuote = $this->cachedQuote($signature);
         if ($cachedQuote) {
             $quote = $cachedQuote;
@@ -162,7 +165,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
             $cartId = $this->guestCartManagement->createEmptyCart();
             $quote = $this->guestCartRepository->get($cartId);
             // The shopper's group, so prices are the ones the page showed
-            $quote->setData('customer_group_id', (int)$this->customerSession->getCustomerGroupId());
+            $quote->setData('customer_group_id', $groupId);
 
             $item = $quote->addProduct($product, $request);
             if (is_string($item)) {
