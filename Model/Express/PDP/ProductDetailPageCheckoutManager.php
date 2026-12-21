@@ -171,7 +171,13 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
                     'sku' => $cartItem->getSku(),
                     'reason' => $item
                 ]);
-                throw new LocalizedException(__($item));
+                throw new LocalizedException(
+                    __(
+                        'The product %1 could not be added to the Affirm Express Checkout: %2',
+                        $cartItem->getSku(),
+                        $item
+                    )
+                );
             }
         }
         $quote->collectTotals();

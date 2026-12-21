@@ -350,7 +350,9 @@ class ProductDetailPageCheckoutManagerTest extends TestCase
         $this->checkoutManager->expects($this->never())->method('initCheckoutForQuote');
 
         $this->expectException(LocalizedException::class);
-        $this->expectExceptionMessage('The requested qty is not available');
+        $this->expectExceptionMessage(
+            'The product widget could not be added to the Affirm Express Checkout: The requested qty is not available'
+        );
         $manager->initProductCheckout($this->item());
     }
 
