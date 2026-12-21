@@ -178,7 +178,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      */
     public function initCheckout($express = false)
     {
-        return $this->buildCheckout($express, true);
+        return $this->buildCheckout(express: $express, isShopperCart: true);
     }
 
     /**
@@ -196,7 +196,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         // The financing program is chosen from the quote's products, categories and total
         $this->helper->quote = $quote;
 
-        return $this->buildCheckout($express, false);
+        return $this->buildCheckout(express: $express, isShopperCart: false);
     }
 
     /**
