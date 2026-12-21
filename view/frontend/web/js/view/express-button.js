@@ -218,7 +218,16 @@ define([
             var request;
 
             $('body').trigger('processStart');
-            request = this.initCheckout();
+            try {
+                request = this.initCheckout();
+            } catch (e) {
+                // Reading the form can fail before any request is sent, and nothing else would stop the spinner
+                console.error(LOG_PREFIX, 'the checkout could not be prepared', e);
+                this.showError();
+                $('body').trigger('processStop');
+
+                return;
+            }
             if (!request) {
                 $('body').trigger('processStop');
 
