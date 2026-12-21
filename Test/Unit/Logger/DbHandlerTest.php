@@ -49,12 +49,21 @@ class DbHandlerTest extends TestCase
         $this->assertSame(['uri' => 'api/v2/charges'], json_decode($captured['data']['context'], true));
     }
 
+    public function testWarningIsPersisted(): void
+    {
+        $captured = null;
+        $this->buildLogger($captured)->warning('refused', ['sku' => 'widget']);
+
+        $this->assertSame('WARNING', $captured['data']['level']);
+        $this->assertSame('refused', $captured['data']['message']);
+    }
+
     public function testDebugAndInfoAreNotPersisted(): void
     {
         $captured = null;
         $logger = $this->buildLogger($captured);
         $logger->debug('noise');
-        $logger->warning('still noise');
+        $logger->info('still noise');
 
         $this->assertNull($captured);
     }

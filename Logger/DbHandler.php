@@ -9,7 +9,7 @@ use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Logger;
 
 /**
- * Persists Affirm error-level (and above) log records to the astound_affirm_log table
+ * Persists Affirm warning-level (and above) log records to the astound_affirm_log table
  * so merchants can review them in the admin panel.
  *
  * Works with Monolog 2 (array records) and Monolog 3 (LogRecord, which is ArrayAccess).
@@ -47,7 +47,7 @@ class DbHandler extends AbstractProcessingHandler
     public function __construct(
         ResourceConnection $resource,
         StoreManagerInterface $storeManager,
-        $level = Logger::ERROR,
+        $level = Logger::WARNING,
         bool $bubble = true
     ) {
         parent::__construct($level, $bubble);
