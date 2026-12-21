@@ -3,7 +3,7 @@ namespace Astound\Affirm\Test\Unit\Model\Config\Backend;
 
 use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
-use Astound\Affirm\Model\Config\Backend\PdpLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Event\ManagerInterface;
@@ -41,7 +41,7 @@ class AbstractLayoutTest extends TestCase
         return [
             'minicart' => [MinicartLayout::class],
             'cart' => [CartLayout::class],
-            'pdp' => [PdpLayout::class],
+            'pdp' => [PDPLayout::class],
         ];
     }
 

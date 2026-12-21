@@ -40,7 +40,7 @@ namespace Astound\Affirm\Model\Config\Backend;
  *
  * @package Astound\Affirm\Model\Config\Backend
  */
-class PdpLayout extends AbstractLayout
+class PDPLayout extends AbstractLayout
 {
     const STYLE_CHECK_OUT_WITH = 'check_out_with';
     const STYLE_BUY_NOW = 'buy_now';

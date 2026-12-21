@@ -5,7 +5,7 @@ use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
-use Astound\Affirm\Model\Config\Backend\PdpLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Locale\Resolver;
@@ -270,15 +270,15 @@ class ConfigExpressCheckoutTest extends TestCase
     public static function pdpStyles(): array
     {
         return [
-            'check out with' => [PdpLayout::STYLE_CHECK_OUT_WITH, 'pdp_layout_check_out_with.html'],
-            'buy now' => [PdpLayout::STYLE_BUY_NOW, 'pdp_layout_buy_now.html'],
-            'logo only' => [PdpLayout::STYLE_LOGO_ONLY, 'pdp_layout_logo_only.html'],
+            'check out with' => [PDPLayout::STYLE_CHECK_OUT_WITH, 'pdp_layout_check_out_with.html'],
+            'buy now' => [PDPLayout::STYLE_BUY_NOW, 'pdp_layout_buy_now.html'],
+            'logo only' => [PDPLayout::STYLE_LOGO_ONLY, 'pdp_layout_logo_only.html'],
         ];
     }
 
     public function testEachPdpStyleHasItsOwnMarkup(): void
     {
-        $layouts = array_map([PdpLayout::class, 'getDefaultLayout'], array_keys(PdpLayout::STYLE_FILES));
+        $layouts = array_map([PDPLayout::class, 'getDefaultLayout'], array_keys(PDPLayout::STYLE_FILES));
 
         $this->assertCount(3, array_unique($layouts));
     }
@@ -288,14 +288,14 @@ class ConfigExpressCheckoutTest extends TestCase
     {
         $config = $this->config([self::PDP_STYLE_PATH => $stored]);
 
-        $this->assertSame(PdpLayout::STYLE_BUY_NOW, $config->getExpressCheckoutPdpStyle());
-        $this->assertSame(PdpLayout::getDefaultLayout(), $config->getExpressCheckoutPdpLayout());
+        $this->assertSame(PDPLayout::STYLE_BUY_NOW, $config->getExpressCheckoutPdpStyle());
+        $this->assertSame(PDPLayout::getDefaultLayout(), $config->getExpressCheckoutPdpLayout());
     }
 
     public function testConfiguredPdpLayoutWinsOverTheSelectedStyle(): void
     {
         $config = $this->config([
-            self::PDP_STYLE_PATH => PdpLayout::STYLE_BUY_NOW,
+            self::PDP_STYLE_PATH => PDPLayout::STYLE_BUY_NOW,
             self::PDP_LAYOUT_PATH => "  <div>mine</div>\n"
         ]);
 

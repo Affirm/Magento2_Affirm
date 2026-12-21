@@ -2,7 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Model\Express;
 
 use Astound\Affirm\Model\Config;
-use Astound\Affirm\Model\Config\Backend\PdpLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Astound\Affirm\Model\Express\ButtonConfig;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Api\Data\StoreInterface;
@@ -16,7 +16,7 @@ class ButtonConfigPdpTest extends TestCase
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutPdpActive')->willReturn($pdpActive);
         $affirmConfig->method('getExpressCheckoutPdpLayout')->willReturn(
-            $layout ?? PdpLayout::getDefaultLayout(PdpLayout::STYLE_BUY_NOW)
+            $layout ?? PDPLayout::getDefaultLayout(PDPLayout::STYLE_BUY_NOW)
         );
         $provider = $this->createMock(ConfigProvider::class);
         $provider->method('getConfig')->willReturn(['payment' => [ConfigProvider::CODE => [

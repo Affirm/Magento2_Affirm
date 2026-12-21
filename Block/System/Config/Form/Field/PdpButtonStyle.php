@@ -2,7 +2,7 @@
 namespace Astound\Affirm\Block\System\Config\Form\Field;
 
 use Astound\Affirm\Model\Adminhtml\Source\PdpButtonStyle as StyleSource;
-use Astound\Affirm\Model\Config\Backend\PdpLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Magento\Backend\Block\Template\Context;
 
 /**
@@ -11,12 +11,12 @@ use Magento\Backend\Block\Template\Context;
 class PdpButtonStyle extends AbstractButtonStyle
 {
     const PREVIEWS = [
-        PdpLayout::STYLE_CHECK_OUT_WITH => 'Astound_Affirm::images/pdp-style-check-out-with.svg',
-        PdpLayout::STYLE_LOGO_ONLY => 'Astound_Affirm::images/pdp-style-logo-only.svg',
-        PdpLayout::STYLE_BUY_NOW => 'Astound_Affirm::images/pdp-style-buy-now.svg',
+        PDPLayout::STYLE_CHECK_OUT_WITH => 'Astound_Affirm::images/pdp-style-check-out-with.svg',
+        PDPLayout::STYLE_LOGO_ONLY => 'Astound_Affirm::images/pdp-style-logo-only.svg',
+        PDPLayout::STYLE_BUY_NOW => 'Astound_Affirm::images/pdp-style-buy-now.svg',
     ];
 
-    const LAYOUT_CLASS = PdpLayout::class;
+    const LAYOUT_CLASS = PDPLayout::class;
 
     /**
      * @param Context $context

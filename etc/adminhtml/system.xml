@@ -285,7 +285,7 @@
                     <field id="pdp_layout" translate="label comment" type="textarea" sortOrder="23" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Product Page layout</label>
                         <comment>Markup for the Affirm Express Checkout button on the product page, in the Add to Cart row. It shows the markup of the style selected above; change it to customise the button.</comment>
-                        <backend_model>Astound\Affirm\Model\Config\Backend\PdpLayout</backend_model>
+                        <backend_model>Astound\Affirm\Model\Config\Backend\PDPLayout</backend_model>
                         <depends>
                             <field id="enable_express_checkout">1</field>
                             <field id="enable_express_checkout_pdp">1</field>
