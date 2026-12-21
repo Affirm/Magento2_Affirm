@@ -201,7 +201,7 @@
                 <field id="error_log_level" translate="label comment" type="select" sortOrder="185" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Error Log level</label>
                     <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
-                    <comment>The lowest level of Affirm log entry shown in Stores &gt; Affirm Error Logs. Warning (the default) also keeps refused requests such as an invalid signature; Debug stores every entry and fills the table quickly.</comment>
+                    <comment>The lowest level of Affirm log entry shown in System &gt; Tools &gt; Affirm Error Logs. Warning (the default) also keeps refused requests such as an invalid signature; Debug stores every entry and fills the table quickly.</comment>
                 </field>
                 <group id="express_checkout" translate="label comment" type="text" sortOrder="190" showInDefault="1" showInWebsite="1" showInStore="0">
                     <label>Affirm Express Checkout Settings</label>
