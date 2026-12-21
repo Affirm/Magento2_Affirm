@@ -21,6 +21,16 @@ class Log extends AbstractDb
     }
 
     /**
+     * Delete every entry.
+     *
+     * @return int Number of deleted rows
+     */
+    public function deleteAll(): int
+    {
+        return (int)$this->getConnection()->delete($this->getMainTable());
+    }
+
+    /**
      * Delete all entries older than the given number of days.
      *
      * @param int $days

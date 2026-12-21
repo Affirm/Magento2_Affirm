@@ -1,0 +1,33 @@
+<?php
+/** @var \Astound\Affirm\Block\Adminhtml\Log\Level $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<div class="affirm-log-level" style="margin-bottom: 1.5rem;">
+    <label for="affirm-log-level" class="admin__field-label" style="margin-right: 1rem;">
+        <strong><?= $escaper->escapeHtml(__('Error Log level')) ?></strong>
+    </label>
+    <select id="affirm-log-level" class="admin__control-select" style="width: auto;">
+        <?php foreach ($block->getLevels() as $level): ?>
+            <option value="<?= $escaper->escapeHtmlAttr($level['value']) ?>"<?=
+                (string)$level['value'] === $block->getCurrentLevel() ? ' selected="selected"' : '' ?>>
+                <?= $escaper->escapeHtml($level['label']) ?>
+            </option>
+        <?php endforeach; ?>
+    </select>
+    <span id="affirm-log-level-message" style="margin-left: 1rem;" aria-live="polite"></span>
+    <form id="affirm-log-delete-all" method="post" action="<?= $escaper->escapeUrl($block->getDeleteAllUrl()) ?>"
+          style="display: inline-block; float: right;">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+        <button type="submit" class="action-default"><?= $escaper->escapeHtml(__('Delete all logs')) ?></button>
+    </form>
+    <div class="admin__field-note">
+        <?= $escaper->escapeHtml(__('The lowest level of Affirm log entry that is stored here. Warning (the default) also keeps refused requests such as an invalid signature; Debug stores every entry and fills the table quickly. Applies to new entries only.')) ?>
+    </div>
+</div>
+<script type="text/x-magento-init">
+{
+    "#affirm-log-level": {
+        "Astound_Affirm/js/log-level": {"url": "<?= $escaper->escapeJs($block->getSaveUrl()) ?>", "deleteAllForm": "#affirm-log-delete-all"}
+    }
+}
+</script>
