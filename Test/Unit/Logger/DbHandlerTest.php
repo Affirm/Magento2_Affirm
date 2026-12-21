@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Astound\Affirm\Test\Unit\Logger;
 
 use Astound\Affirm\Logger\DbHandler;
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Store\Api\Data\StoreInterface;
@@ -13,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 class DbHandlerTest extends TestCase
 {
-    private function buildLogger(?array &$captured, bool $insertThrows = false): Logger
+    private function buildLogger(?array &$captured, bool $insertThrows = false, $configuredLevel = null): Logger
     {
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('insert')->willReturnCallback(
@@ -34,7 +35,10 @@ class DbHandlerTest extends TestCase
         $storeManager = $this->createMock(StoreManagerInterface::class);
         $storeManager->method('getStore')->willReturn($store);
 
-        return new Logger('test', [new DbHandler($resource, $storeManager)]);
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->with(DbHandler::CONFIG_PATH_LEVEL)->willReturn($configuredLevel);
+
+        return new Logger('test', [new DbHandler($resource, $storeManager, $scopeConfig)]);
     }
 
     public function testErrorIsPersisted(): void
@@ -56,6 +60,47 @@ class DbHandlerTest extends TestCase
 
         $this->assertSame('WARNING', $captured['data']['level']);
         $this->assertSame('refused', $captured['data']['message']);
+    }
+
+    public function testALowerConfiguredLevelStoresMore(): void
+    {
+        $captured = null;
+        $this->buildLogger($captured, false, '100')->debug('everything');
+
+        $this->assertSame('DEBUG', $captured['data']['level']);
+    }
+
+    public function testAHigherConfiguredLevelStoresLess(): void
+    {
+        $captured = null;
+        $logger = $this->buildLogger($captured, false, '400');
+        $logger->warning('refused');
+        $this->assertNull($captured);
+
+        $logger->error('boom');
+        $this->assertSame('ERROR', $captured['data']['level']);
+    }
+
+    public function testOffStoresNothing(): void
+    {
+        $captured = null;
+        $logger = $this->buildLogger($captured, false, '0');
+        $logger->critical('even this');
+
+        $this->assertNull($captured);
+    }
+
+    public function testASettingThatIsNotALevelFallsBackToWarning(): void
+    {
+        foreach ([null, '', 'warning', '-1', ['x']] as $value) {
+            $captured = null;
+            $logger = $this->buildLogger($captured, false, $value);
+            $logger->info('noise');
+            $this->assertNull($captured, var_export($value, true));
+
+            $logger->warning('kept');
+            $this->assertSame('WARNING', $captured['data']['level'], var_export($value, true));
+        }
     }
 
     public function testDebugAndInfoAreNotPersisted(): void

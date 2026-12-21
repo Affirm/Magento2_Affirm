@@ -16,6 +16,7 @@
             <affirm_gateway>
                 <active>0</active>
                 <debug>1</debug>
+                <error_log_level>300</error_log_level>
                 <model>OnePicaAffirmGatewayFacade</model>
                 <region>United States</region>
                 <mode>sandbox</mode>
