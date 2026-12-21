@@ -34,8 +34,26 @@
         <columnsControls name="columns_controls"/>
         <filters name="listing_filters"/>
         <paging name="listing_paging"/>
+        <massaction name="listing_massaction">
+            <action name="delete">
+                <settings>
+                    <confirm>
+                        <title translate="true">Delete log entries</title>
+                        <message translate="true">Delete the selected log entries? This cannot be undone.</message>
+                    </confirm>
+                    <url path="affirm/log/massDelete"/>
+                    <type>delete</type>
+                    <label translate="true">Delete</label>
+                </settings>
+            </action>
+        </massaction>
     </listingToolbar>
     <columns name="affirm_log_columns">
+        <selectionsColumn name="ids">
+            <settings>
+                <indexField>log_id</indexField>
+            </settings>
+        </selectionsColumn>
         <column name="log_id">
             <settings>
                 <filter>textRange</filter>
