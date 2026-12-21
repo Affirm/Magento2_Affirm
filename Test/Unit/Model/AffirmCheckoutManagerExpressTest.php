@@ -246,6 +246,7 @@ class AffirmCheckoutManagerExpressTest extends TestCase
     {
         $quote = $this->createMock(Quote::class);
         $quote->method('getShippingAddress')->willReturn($this->createMock(Address::class));
+        $quote->method('getBillingAddress')->willReturn($this->createMock(Address::class));
         $quote->method('getAllVisibleItems')->willReturn([]);
 
         return $quote;
