@@ -1,14 +1,14 @@
 <?php
 namespace Astound\Affirm\Block\System\Config\Form\Field;
 
-use Astound\Affirm\Model\Adminhtml\Source\PdpButtonStyle as StyleSource;
+use Astound\Affirm\Model\Adminhtml\Source\PDPButtonStyle as StyleSource;
 use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Magento\Backend\Block\Template\Context;
 
 /**
  * Radio selector of the product page Express Checkout button style, with a small preview of each style
  */
-class PdpButtonStyle extends AbstractButtonStyle
+class PDPButtonStyle extends AbstractButtonStyle
 {
     const PREVIEWS = [
         PDPLayout::STYLE_CHECK_OUT_WITH => 'Astound_Affirm::images/pdp-style-check-out-with.svg',

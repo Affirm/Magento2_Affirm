@@ -23,7 +23,7 @@
         <referenceBlock name="product.info.addtocart.bundle">
             <block class="Magento\Catalog\Block\Product\View" name="affirm.pdp.express.button.bundle" template="Astound_Affirm::product/express-button.phtml" before="-">
                 <arguments>
-                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PdpButton</argument>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\ViewModel\Express\PDPButton</argument>
                 </arguments>
             </block>
         </referenceBlock>

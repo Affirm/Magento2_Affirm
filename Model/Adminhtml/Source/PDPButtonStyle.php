@@ -7,7 +7,7 @@ use Magento\Framework\Data\OptionSourceInterface;
 /**
  * Looks of the Affirm Express Checkout button on the product page
  */
-class PdpButtonStyle implements OptionSourceInterface
+class PDPButtonStyle implements OptionSourceInterface
 {
     /**
      * @return array

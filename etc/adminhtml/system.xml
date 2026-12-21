@@ -275,8 +275,8 @@
                     </field>
                     <field id="pdp_style" translate="label" type="radios" sortOrder="22" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Product Page button style</label>
-                        <frontend_model>Astound\Affirm\Block\System\Config\Form\Field\PdpButtonStyle</frontend_model>
-                        <source_model>Astound\Affirm\Model\Adminhtml\Source\PdpButtonStyle</source_model>
+                        <frontend_model>Astound\Affirm\Block\System\Config\Form\Field\PDPButtonStyle</frontend_model>
+                        <source_model>Astound\Affirm\Model\Adminhtml\Source\PDPButtonStyle</source_model>
                         <depends>
                             <field id="enable_express_checkout">1</field>
                             <field id="enable_express_checkout_pdp">1</field>

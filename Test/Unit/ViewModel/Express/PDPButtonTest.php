@@ -4,11 +4,11 @@ namespace Astound\Affirm\Test\Unit\ViewModel\Express;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Express\ButtonConfig;
 use Astound\Affirm\Model\Express\PDP\ProductSupport;
-use Astound\Affirm\ViewModel\Express\PdpButton;
+use Astound\Affirm\ViewModel\Express\PDPButton;
 use Magento\Catalog\Model\Product;
 use PHPUnit\Framework\TestCase;
 
-class PdpButtonTest extends TestCase
+class PDPButtonTest extends TestCase
 {
     private function product(): Product
     {
@@ -24,7 +24,7 @@ class PdpButtonTest extends TestCase
         ?\Throwable $failure = null,
         ?Logger $logger = null,
         ?ProductSupport $support = null
-    ): PdpButton {
+    ): PDPButton {
         $buttonConfig = $this->createMock(ButtonConfig::class);
         if ($failure) {
             $buttonConfig->method('getPdpConfig')->willThrowException($failure);
@@ -36,7 +36,7 @@ class PdpButtonTest extends TestCase
             $support->method('isSupported')->willReturn($supported);
         }
 
-        return new PdpButton($buttonConfig, $support, $logger ?: $this->createMock(Logger::class));
+        return new PDPButton($buttonConfig, $support, $logger ?: $this->createMock(Logger::class));
     }
 
     public function testTheComponentGetsTheConfigAndTheProduct(): void

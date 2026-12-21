@@ -9,7 +9,7 @@ use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 
-class ButtonConfigPdpTest extends TestCase
+class ButtonConfigPDPTest extends TestCase
 {
     private function buttonConfig(bool $pdpActive, ?string $layout = null): ButtonConfig
     {

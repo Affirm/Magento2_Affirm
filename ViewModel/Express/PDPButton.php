@@ -11,7 +11,7 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
  * Config of the Express Checkout button on the product page, given to the button component by the page itself,
  * like the cart page button.
  */
-class PdpButton implements ArgumentInterface
+class PDPButton implements ArgumentInterface
 {
     /** @var ButtonConfig */
     private $buttonConfig;
