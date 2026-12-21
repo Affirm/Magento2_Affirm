@@ -178,7 +178,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      */
     public function initCheckout($express = false)
     {
-        return $this->buildCheckout($express);
+        return $this->buildCheckout($express, true);
     }
 
     /**
@@ -196,15 +196,16 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         // The financing program is chosen from the quote's products, categories and total
         $this->helper->quote = $quote;
 
-        return $this->buildCheckout($express);
+        return $this->buildCheckout($express, false);
     }
 
     /**
      * @param bool $express True only when started from the Express Checkout button
+     * @param bool $isShopperCart False when the quote is not the one in the checkout session
      * @return string
      * @throws \Magento\Framework\Exception\LocalizedException
      */
-    private function buildCheckout($express)
+    private function buildCheckout($express, $isShopperCart)
     {
         // collection totals before submit
         $this->quote->collectTotals();
@@ -249,7 +250,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         }
         if ($this->productMetadata->getEdition() == 'Enterprise') {
             $giftWrapperItemsManager = $this->objectManager->create('Astound\Affirm\Api\GiftWrapManagerInterface');
-            $wrapped = $giftWrapperItemsManager->getWrapItems();
+            // The gift wrap manager reads the checkout session's cart, so it is skipped for any other quote
+            $wrapped = $isShopperCart ? $giftWrapperItemsManager->getWrapItems() : null;
             if ($wrapped) {
                 $response['wrapped_items'] = $wrapped;
             }
