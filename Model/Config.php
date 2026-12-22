@@ -47,6 +47,7 @@ use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Entity\Attribute\Source\FinancingProgramType;
 use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 
 /**
  * Config class
@@ -1015,6 +1016,40 @@ class Config implements ConfigInterface
         );
 
         return isset(CartLayout::STYLE_FILES[$style]) ? $style : CartLayout::STYLE_CHECK_OUT_WITH;
+    }
+
+    /**
+     * Product Page layout markup for the Express Checkout button; falls back to the default of the selected style
+     * when empty.
+     *
+     * @return string
+     */
+    public function getExpressCheckoutPdpLayout()
+    {
+        $layout = trim((string)$this->scopeConfig->getValue(
+            'payment/affirm_gateway/express_checkout/pdp_layout',
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        ));
+
+        return $layout !== '' ? $layout : PDPLayout::getDefaultLayout($this->getExpressCheckoutPdpStyle());
+    }
+
+    /**
+     * Look of the Express Checkout button on the product page, one of the PDPLayout::STYLE_* values.
+     * An unknown value gives "Buy now".
+     *
+     * @return string
+     */
+    public function getExpressCheckoutPdpStyle()
+    {
+        $style = (string)$this->scopeConfig->getValue(
+            PDPLayout::STYLE_PATH,
+            ScopeInterface::SCOPE_WEBSITE,
+            $this->getExpressWebsiteId()
+        );
+
+        return isset(PDPLayout::STYLE_FILES[$style]) ? $style : PDPLayout::STYLE_BUY_NOW;
     }
 
     /**

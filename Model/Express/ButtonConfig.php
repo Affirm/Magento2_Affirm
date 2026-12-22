@@ -81,6 +81,28 @@ class ButtonConfig
     }
 
     /**
+     * Config of the product page button, beside Add to Cart; empty when it is off. Its markup is the "Product Page
+     * layout" setting (the default of the selected style when empty).
+     *
+     * @return array
+     * @throws \Throwable when the config cannot be built
+     */
+    public function getPdpConfig()
+    {
+        if (!$this->affirmConfig->isExpressCheckoutPdpActive()) {
+            return [];
+        }
+
+        $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
+
+        return $this->getCommonConfig() + [
+            'pdpActive' => true,
+            'pdpLayout' => $layout,
+            'promo' => $this->hasPromo($layout)
+        ];
+    }
+
+    /**
      * @return array
      */
     private function getCommonConfig()

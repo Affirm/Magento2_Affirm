@@ -5,6 +5,7 @@ use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
+use Astound\Affirm\Model\Config\Backend\PDPLayout;
 use Magento\Directory\Model\Currency;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Locale\Resolver;
@@ -25,6 +26,8 @@ class ConfigExpressCheckoutTest extends TestCase
     private const CART_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_cart';
     private const CART_LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/cart_layout';
     private const CART_STYLE_PATH = 'payment/affirm_gateway/express_checkout/cart_style';
+    private const PDP_LAYOUT_PATH = 'payment/affirm_gateway/express_checkout/pdp_layout';
+    private const PDP_STYLE_PATH = 'payment/affirm_gateway/express_checkout/pdp_style';
     private const PDP_PATH = 'payment/affirm_gateway/express_checkout/enable_express_checkout_pdp';
     private const WEBSITE_ID = 3;
 
@@ -203,6 +206,15 @@ class ConfigExpressCheckoutTest extends TestCase
         $this->assertCount(3, array_unique($layouts));
     }
 
+    public function testEveryPdpStyleHasADefaultMarkupFileWithContent(): void
+    {
+        // A missing file makes getDefaultLayout() throw instead of giving an empty layout
+        foreach (array_keys(PDPLayout::STYLE_FILES) as $style) {
+            $this->assertNotSame('', PDPLayout::getDefaultLayout($style), $style);
+        }
+        $this->assertNotSame('', PDPLayout::getDefaultLayout());
+    }
+
     #[DataProvider('unknownStyles')]
     public function testUnknownMinicartStyleGivesTheFirstStyle(?string $stored): void
     {
@@ -251,6 +263,52 @@ class ConfigExpressCheckoutTest extends TestCase
 
         $this->assertSame(CartLayout::STYLE_CHECK_OUT_WITH, $config->getExpressCheckoutCartStyle());
         $this->assertSame(CartLayout::getDefaultLayout(), $config->getExpressCheckoutCartLayout());
+    }
+
+    #[DataProvider('pdpStyles')]
+    public function testBlankPdpLayoutFollowsTheSelectedStyle(string $style, string $file): void
+    {
+        $config = $this->config([self::PDP_STYLE_PATH => $style]);
+
+        $this->assertSame(
+            rtrim((string)file_get_contents(dirname(__DIR__, 3) . '/etc/express_checkout/' . $file)),
+            $config->getExpressCheckoutPdpLayout()
+        );
+    }
+
+    public static function pdpStyles(): array
+    {
+        return [
+            'check out with' => [PDPLayout::STYLE_CHECK_OUT_WITH, 'pdp_layout_check_out_with.html'],
+            'buy now' => [PDPLayout::STYLE_BUY_NOW, 'pdp_layout_buy_now.html'],
+            'logo only' => [PDPLayout::STYLE_LOGO_ONLY, 'pdp_layout_logo_only.html'],
+        ];
+    }
+
+    public function testEachPdpStyleHasItsOwnMarkup(): void
+    {
+        $layouts = array_map([PDPLayout::class, 'getDefaultLayout'], array_keys(PDPLayout::STYLE_FILES));
+
+        $this->assertCount(3, array_unique($layouts));
+    }
+
+    #[DataProvider('unknownStyles')]
+    public function testUnknownPdpStyleGivesBuyNow(?string $stored): void
+    {
+        $config = $this->config([self::PDP_STYLE_PATH => $stored]);
+
+        $this->assertSame(PDPLayout::STYLE_BUY_NOW, $config->getExpressCheckoutPdpStyle());
+        $this->assertSame(PDPLayout::getDefaultLayout(), $config->getExpressCheckoutPdpLayout());
+    }
+
+    public function testConfiguredPdpLayoutWinsOverTheSelectedStyle(): void
+    {
+        $config = $this->config([
+            self::PDP_STYLE_PATH => PDPLayout::STYLE_BUY_NOW,
+            self::PDP_LAYOUT_PATH => "  <div>mine</div>\n"
+        ]);
+
+        $this->assertSame('<div>mine</div>', $config->getExpressCheckoutPdpLayout());
     }
 
     public function testConfiguredCartLayoutWinsOverTheSelectedStyle(): void
