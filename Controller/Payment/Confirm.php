@@ -47,7 +47,7 @@ use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\GuestCartRepositoryInterface;
-use Magento\Framework\Encryption\EncryptorInterface;
+use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
 use Magento\Quote\Api\CartRepositoryInterface;
 
 
@@ -105,9 +105,9 @@ class Confirm implements CsrfAwareActionInterface
     public $guestCartRepository;
 
     /**
-     * @var EncryptorInterface
+     * @var ConfirmUrlSignature
      */
-    public $encryptor;
+    public $confirmUrlSignature;
 
     /**
      * @var CartRepositoryInterface
@@ -132,11 +132,11 @@ class Confirm implements CsrfAwareActionInterface
         EventManagerInterface $_eventManager,
         RequestInterface $request,
         GuestCartRepositoryInterface $guestCartRepository,
-        EncryptorInterface $encryptor,
+        ConfirmUrlSignature $confirmUrlSignature,
         CartRepositoryInterface $cartRepository
     ) {
         $this->guestCartRepository = $guestCartRepository;
-        $this->encryptor = $encryptor;
+        $this->confirmUrlSignature = $confirmUrlSignature;
         $this->cartRepository = $cartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
@@ -196,7 +196,7 @@ class Confirm implements CsrfAwareActionInterface
 
     /**
      * If the session quote is empty (session cookie not sent on Affirm's cross-site POST),
-     * recover the guest quote from the signed quote_id in the confirm URL.
+     * recover the guest quote from the signed quote_id in the confirm URL (valid for a limited time).
      *
      * @return void
      */
@@ -206,8 +206,11 @@ class Confirm implements CsrfAwareActionInterface
             return;
         }
         $quoteId = $this->request->getParam('quote_id');
-        $sig = $this->request->getParam('quote_sig');
-        if (!$quoteId || !$sig || !$this->encryptor->validateHash((string)$quoteId, (string)$sig)) {
+        if (!$this->confirmUrlSignature->isValid(
+            $quoteId,
+            $this->request->getParam('quote_exp'),
+            $this->request->getParam('quote_sig')
+        )) {
             return;
         }
         try {
