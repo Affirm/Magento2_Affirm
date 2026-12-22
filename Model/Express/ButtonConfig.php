@@ -112,7 +112,7 @@ class ButtonConfig
     private function getCommonConfig($withQuoteRecovery = true)
     {
         $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
-        if (!$withQuoteRecovery) {
+        if (!$withQuoteRecovery && isset($gateway['merchant']['user_confirmation_url'])) {
             $gateway['merchant']['user_confirmation_url'] = strtok($gateway['merchant']['user_confirmation_url'], '?');
         }
 
