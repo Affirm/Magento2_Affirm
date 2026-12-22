@@ -11,20 +11,22 @@ use PHPUnit\Framework\TestCase;
 
 class ButtonConfigPDPTest extends TestCase
 {
-    private function buttonConfig(bool $pdpActive, ?string $layout = null): ButtonConfig
+    private function buttonConfig(bool $pdpActive, ?string $layout = null, array $merchant = null): ButtonConfig
     {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutPdpActive')->willReturn($pdpActive);
         $affirmConfig->method('getExpressCheckoutPdpLayout')->willReturn(
             $layout ?? PDPLayout::getDefaultLayout(PDPLayout::STYLE_BUY_NOW)
         );
+        $affirmConfig->method('isExpressCheckoutCartActive')->willReturn(true);
+        $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn('<div></div>');
         $provider = $this->createMock(ConfigProvider::class);
         $provider->method('getConfig')->willReturn(['payment' => [ConfigProvider::CODE => [
             'apiKeyPublic' => 'pk',
             'script' => 'https://cdn1.affirm.com/js/v2/affirm.js',
             'locale' => 'en_US',
             'countryCode' => 'USA',
-            'merchant' => ['user_cancel_url' => '/cancel'],
+            'merchant' => $merchant ?? ['user_cancel_url' => '/cancel'],
             'expressShippingUrl' => 'https://shop.example.com/affirm/express/shippingtotals'
         ]]]);
         $store = $this->createMock(StoreInterface::class);
@@ -51,6 +53,26 @@ class ButtonConfigPDPTest extends TestCase
         $this->assertStringContainsString('startExpressCheckout', $config['pdpLayout']);
         $this->assertStringContainsString('Buy now with', $config['pdpLayout']);
         $this->assertFalse($config['promo']);
+    }
+
+    public function testPdpConfigConfirmUrlHasNoQuoteOfTheVisitor(): void
+    {
+        $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
+        $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getPdpConfig();
+
+        // The product page is cached for everyone
+        $this->assertSame(
+            'https://shop.example.com/affirm/payment/confirm/',
+            $config['merchant']['user_confirmation_url']
+        );
+    }
+
+    public function testCartConfigKeepsTheQuoteInTheConfirmUrl(): void
+    {
+        $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
+        $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getCartConfig();
+
+        $this->assertSame($url, $config['merchant']['user_confirmation_url']);
     }
 
     public function testPdpConfigUsesTheConfiguredLayout(): void
