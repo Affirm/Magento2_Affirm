@@ -95,7 +95,9 @@ class ButtonConfig
 
         $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
 
-        return $this->getCommonConfig() + [
+        // The product page is cached for everyone: its confirm URL must not carry this visitor's quote id and
+        // signature. The product page buy has its own confirmation URL and does not use this one.
+        return $this->getCommonConfig(false) + [
             'pdpActive' => true,
             'pdpLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -103,11 +105,16 @@ class ButtonConfig
     }
 
     /**
+     * @param bool $withQuoteRecovery False for a page that is cached for all visitors: the confirm URL is then
+     *                                the plain one, without the quote id and signature of the current session
      * @return array
      */
-    private function getCommonConfig()
+    private function getCommonConfig($withQuoteRecovery = true)
     {
         $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+        if (!$withQuoteRecovery) {
+            $gateway['merchant']['user_confirmation_url'] = strtok($gateway['merchant']['user_confirmation_url'], '?');
+        }
 
         return [
             'storeCode' => $this->storeManager->getStore()->getCode(),

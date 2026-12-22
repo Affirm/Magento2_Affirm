@@ -122,12 +122,13 @@ class ConfigProvider implements ConfigProviderInterface
      * confirm action can recover the quote if the session cookie is not sent back by
      * Affirm's cross-site POST (SameSite=Lax/Strict).
      *
+     * @param int|string|null $quoteId The quote of the checkout; the session's quote when not given
      * @return array
      */
-    public function getConfirmUrlParams()
+    public function getConfirmUrlParams($quoteId = null)
     {
         $params = ['_secure' => true];
-        $quoteId = $this->checkoutSession->getQuoteId();
+        $quoteId = $quoteId ?: $this->checkoutSession->getQuoteId();
         if ($quoteId) {
             $params['_query'] = [
                 'quote_id' => $quoteId,
