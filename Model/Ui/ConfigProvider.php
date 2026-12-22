@@ -25,7 +25,7 @@ use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config as ConfigAffirm;
-use Magento\Framework\Encryption\EncryptorInterface;
+use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
 
 /**
  * Class ConfigProvider
@@ -84,9 +84,9 @@ class ConfigProvider implements ConfigProviderInterface
     private $logger;
 
     /**
-     * @var EncryptorInterface
+     * @var ConfirmUrlSignature
      */
-    public $encryptor;
+    public $confirmUrlSignature;
 
     /**
      * Inject all needed object for getting data from config
@@ -97,7 +97,7 @@ class ConfigProvider implements ConfigProviderInterface
      * @param ProductMetadataInterface $productMetadata
      * @param ConfigAffirm             $configAffirm
      * @param Logger                   $logger
-     * @param EncryptorInterface       $encryptor
+     * @param ConfirmUrlSignature       $confirmUrlSignature
      */
     public function __construct(
         ConfigInterface $config,
@@ -106,10 +106,10 @@ class ConfigProvider implements ConfigProviderInterface
         ProductMetadataInterface $productMetadata,
         ConfigAffirm $configAffirm,
         Logger $logger,
-        EncryptorInterface $encryptor
+        ConfirmUrlSignature $confirmUrlSignature
     ) {
         $this->logger = $logger;
-        $this->encryptor = $encryptor;
+        $this->confirmUrlSignature = $confirmUrlSignature;
         $this->config = $config;
         $this->urlBuilder = $urlInterface;
         $this->checkoutSession = $checkoutSession;
@@ -129,11 +129,9 @@ class ConfigProvider implements ConfigProviderInterface
     {
         $params = ['_secure' => true];
         $quoteId = $quoteId ?: $this->checkoutSession->getQuoteId();
-        if ($quoteId) {
-            $params['_query'] = [
-                'quote_id' => $quoteId,
-                'quote_sig' => $this->encryptor->hash((string)$quoteId)
-            ];
+        $signed = $quoteId ? $this->confirmUrlSignature->getParams($quoteId) : [];
+        if ($signed) {
+            $params['_query'] = $signed;
         }
         return $params;
     }
