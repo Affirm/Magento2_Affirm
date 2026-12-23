@@ -1,7 +1,7 @@
 <?php
 namespace Astound\Affirm\Controller\Express;
 
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\LoggerInterface;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Express\Errors;
 use Astound\Affirm\Model\Express\QuoteResolver;
@@ -42,7 +42,7 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
     /** @var ShippingTotalsCalculator */
     private $calculator;
 
-    /** @var Logger */
+    /** @var LoggerInterface */
     private $logger;
 
     public function __construct(
@@ -52,7 +52,7 @@ class ShippingTotals implements HttpPostActionInterface, CsrfAwareActionInterfac
         AffirmSignatureValidator $signatureValidator,
         QuoteResolver $quoteResolver,
         ShippingTotalsCalculator $calculator,
-        Logger $logger
+        LoggerInterface $logger
     ) {
         $this->request = $request;
         $this->jsonFactory = $jsonFactory;

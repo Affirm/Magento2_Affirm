@@ -188,16 +188,10 @@
 
     <type name="Astound\Affirm\Gateway\Http\Client\ClientService">
         <arguments>
-            <argument name="logger" xsi:type="object">AffirmLogger</argument>
             <argument name="converter" xsi:type="object">Astound\Affirm\Gateway\Http\Converter\JsonToArray</argument>
         </arguments>
     </type>
 
-    <virtualType name="AffirmLogger" type="Magento\Payment\Model\Method\Logger">
-        <arguments>
-            <argument name="config" xsi:type="object">OnePicaAffirmGatewayConfig</argument>
-        </arguments>
-    </virtualType>
 
     <!-- Authorization Request Builder-->
     <virtualType name="AffirmGatewayAuthorizationRequest" type="Magento\Payment\Gateway\Request\BuilderComposite">
@@ -335,20 +329,52 @@
             <argument name="filesystem" xsi:type="object">Magento\Framework\Filesystem\Driver\File</argument>
         </arguments>
     </type>
+    <!-- One logging interface for the whole module. Where a record goes is set in the admin (Logging) and is decided
+         by the destinations below; add one by adding a handler wrapped in ConfiguredHandler to the handlers. -->
+    <preference for="Astound\Affirm\Api\LoggerInterface" type="Astound\Affirm\Logger\Logger" />
     <type name="Astound\Affirm\Logger\Logger">
         <arguments>
             <argument name="name" xsi:type="string">AffirmDebugLogger</argument>
-            <argument name="handlers"  xsi:type="array">
-                <item name="system" xsi:type="object">Astound\Affirm\Logger\Handler</item>
-                <item name="db" xsi:type="object">Astound\Affirm\Logger\DbHandler</item>
+            <argument name="handlers" xsi:type="array">
+                <item name="file" xsi:type="object">Astound\Affirm\Logger\Destination\File</item>
+                <item name="db" xsi:type="object">Astound\Affirm\Logger\Destination\Db</item>
+                <item name="tracker" xsi:type="object">Astound\Affirm\Logger\Destination\Tracker</item>
+            </argument>
+            <argument name="processors" xsi:type="array">
+                <item name="redact" xsi:type="object">Astound\Affirm\Logger\Processor\Redactor</item>
             </argument>
         </arguments>
     </type>
 
+    <type name="Astound\Affirm\Logger\ConfiguredHandler">
+        <arguments>
+            <argument name="scopeConfig" xsi:type="object">Magento\Framework\App\Config\ScopeConfigInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <virtualType name="Astound\Affirm\Logger\Destination\File" type="Astound\Affirm\Logger\ConfiguredHandler">
+        <arguments>
+            <argument name="handler" xsi:type="object">Astound\Affirm\Logger\Handler</argument>
+            <argument name="configPath" xsi:type="string">payment/affirm_gateway/log_level_file</argument>
+            <argument name="defaultLevel" xsi:type="number">100</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Astound\Affirm\Logger\Destination\Db" type="Astound\Affirm\Logger\ConfiguredHandler">
+        <arguments>
+            <argument name="handler" xsi:type="object">Astound\Affirm\Logger\DbHandler</argument>
+            <argument name="configPath" xsi:type="string">payment/affirm_gateway/error_log_level</argument>
+            <argument name="defaultLevel" xsi:type="number">300</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Astound\Affirm\Logger\Destination\Tracker" type="Astound\Affirm\Logger\ConfiguredHandler">
+        <arguments>
+            <argument name="handler" xsi:type="object">Astound\Affirm\Logger\TrackerHandler</argument>
+            <argument name="configPath" xsi:type="string">payment/affirm_gateway/log_level_tracker</argument>
+            <argument name="defaultLevel" xsi:type="number">400</argument>
+        </arguments>
+    </virtualType>
     <type name="Astound\Affirm\Logger\DbHandler">
         <arguments>
             <argument name="storeManager" xsi:type="object">Magento\Store\Model\StoreManagerInterface\Proxy</argument>
-            <argument name="scopeConfig" xsi:type="object">Magento\Framework\App\Config\ScopeConfigInterface\Proxy</argument>
         </arguments>
     </type>
 

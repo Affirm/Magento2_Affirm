@@ -25,7 +25,7 @@ use Laminas\Http\Client;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\ScopeInterface;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\LoggerInterface;
 
 /**
  * Class Edit
@@ -74,7 +74,7 @@ class Edit
     /**
      * Affirm logging instance
      *
-     * @var \Astound\Affirm\Logger\Logger
+     * @var LoggerInterface
      */
     public $logger;
 
@@ -83,7 +83,7 @@ class Edit
         Client $httpClientFactory,
         ScopeConfigInterface $scopeConfig,
         StoreManagerInterface $storeManager,
-        Logger $logger
+        LoggerInterface $logger
     ) {
         $this->_collectionFactory = $collectionFactory;
         $this->httpClientFactory = $httpClientFactory;

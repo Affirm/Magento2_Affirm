@@ -3,15 +3,14 @@ declare(strict_types=1);
 
 namespace Astound\Affirm\Logger;
 
-use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Store\Model\StoreManagerInterface;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Logger;
 
 /**
- * Persists Affirm log records at or above the level set in the admin (warning by default) to the astound_affirm_log table
- * so merchants can review them in the admin panel.
+ * Destination that persists Affirm log records to the astound_affirm_log table so merchants can review them in the
+ * admin panel. Which records reach it is set in the admin (ConfiguredHandler); context was redacted before this point.
  *
  * Works with Monolog 2 (array records) and Monolog 3 (LogRecord, which is ArrayAccess).
  * Logging must never break a request, so every failure here is swallowed.
@@ -19,20 +18,13 @@ use Monolog\Logger;
 class DbHandler extends AbstractProcessingHandler
 {
     /**
-     * Admin setting: the lowest level that is stored (a Monolog level number; 0 stores nothing)
+     * Admin setting: the lowest level that is stored (a Monolog level number; 0 stores nothing), applied by
+     * ConfiguredHandler
      */
     public const CONFIG_PATH_LEVEL = 'payment/affirm_gateway/error_log_level';
 
     public const MAX_MESSAGE_LENGTH = 65000;
     public const MAX_CONTEXT_LENGTH = 1000000;
-
-    /**
-     * Context keys (case-insensitive substrings) whose values are never persisted.
-     */
-    private const SENSITIVE_KEYS = [
-        'password', 'secret', 'token', 'authorization', 'api_key', 'apikey',
-        'private_key', 'public_key', 'cvv', 'card_number', 'ssn',
-    ];
 
     /**
      * @var ResourceConnection
@@ -45,66 +37,20 @@ class DbHandler extends AbstractProcessingHandler
     private $storeManager;
 
     /**
-     * @var ScopeConfigInterface
-     */
-    private $scopeConfig;
-
-    /**
-     * @var int
-     */
-    private $defaultLevel;
-
-    /**
      * @param ResourceConnection $resource
      * @param StoreManagerInterface $storeManager
-     * @param ScopeConfigInterface $scopeConfig
-     * @param int $level The level used when the setting is empty or not a level
+     * @param int $level
      * @param bool $bubble
      */
     public function __construct(
         ResourceConnection $resource,
         StoreManagerInterface $storeManager,
-        ScopeConfigInterface $scopeConfig,
-        $level = Logger::WARNING,
+        $level = Logger::DEBUG,
         bool $bubble = true
     ) {
         parent::__construct($level, $bubble);
         $this->resource = $resource;
         $this->storeManager = $storeManager;
-        $this->scopeConfig = $scopeConfig;
-        $this->defaultLevel = (int)$level;
-    }
-
-    /**
-     * Whether the record is at or above the level set in the admin (Affirm > Error log level), read on every record
-     * so a change applies at once.
-     *
-     * @param array|\Monolog\LogRecord $record
-     * @return bool
-     */
-    public function isHandling($record): bool
-    {
-        $threshold = $this->getThreshold();
-
-        return $threshold > 0 && (int)$record['level'] >= $threshold;
-    }
-
-    /**
-     * @return int A Monolog level number, or 0 for "nothing is stored"
-     */
-    private function getThreshold(): int
-    {
-        try {
-            $value = $this->scopeConfig->getValue(self::CONFIG_PATH_LEVEL);
-        } catch (\Throwable $e) {
-            // Logging must never break a request: fall back to the default level
-            return $this->defaultLevel;
-        }
-        if (!is_scalar($value) || $value === '' || !ctype_digit((string)$value)) {
-            return $this->defaultLevel;
-        }
-
-        return (int)$value;
     }
 
     /**
@@ -140,7 +86,7 @@ class DbHandler extends AbstractProcessingHandler
             return null;
         }
         $json = json_encode(
-            $this->redact($context),
+            $this->normalize($context),
             JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE
         );
         if ($json === false) {
@@ -150,11 +96,13 @@ class DbHandler extends AbstractProcessingHandler
     }
 
     /**
+     * Objects cannot be stored as they are: an exception becomes its class and message, other objects their class.
+     *
      * @param mixed $value
      * @param int $depth
      * @return mixed
      */
-    private function redact($value, int $depth = 0)
+    private function normalize($value, int $depth = 0)
     {
         if ($value instanceof \Throwable) {
             return get_class($value) . ': ' . $value->getMessage();
@@ -170,28 +118,10 @@ class DbHandler extends AbstractProcessingHandler
         }
         $result = [];
         foreach ($value as $key => $item) {
-            if (is_string($key) && $this->isSensitive($key)) {
-                $result[$key] = '[redacted]';
-                continue;
-            }
-            $result[$key] = $this->redact($item, $depth + 1);
+            $result[$key] = $this->normalize($item, $depth + 1);
         }
-        return $result;
-    }
 
-    /**
-     * @param string $key
-     * @return bool
-     */
-    private function isSensitive(string $key): bool
-    {
-        $key = strtolower($key);
-        foreach (self::SENSITIVE_KEYS as $needle) {
-            if (strpos($key, $needle) !== false) {
-                return true;
-            }
-        }
-        return false;
+        return $result;
     }
 
     /**

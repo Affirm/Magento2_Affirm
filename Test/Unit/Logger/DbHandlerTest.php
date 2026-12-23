@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace Astound\Affirm\Test\Unit\Logger;
 
+use Astound\Affirm\Logger\ConfiguredHandler;
 use Astound\Affirm\Logger\DbHandler;
+use Astound\Affirm\Logger\Processor\Redactor;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
@@ -38,7 +40,17 @@ class DbHandlerTest extends TestCase
         $scopeConfig = $this->createMock(ScopeConfigInterface::class);
         $scopeConfig->method('getValue')->with(DbHandler::CONFIG_PATH_LEVEL)->willReturn($configuredLevel);
 
-        return new Logger('test', [new DbHandler($resource, $storeManager, $scopeConfig)]);
+        // The same wiring as di.xml: the DB destination wrapped in ConfiguredHandler, and the redaction processor
+        return new Logger(
+            'test',
+            [new ConfiguredHandler(
+                new DbHandler($resource, $storeManager),
+                $scopeConfig,
+                DbHandler::CONFIG_PATH_LEVEL,
+                Logger::WARNING
+            )],
+            [new Redactor()]
+        );
     }
 
     public function testErrorIsPersisted(): void
