@@ -195,17 +195,26 @@ class Confirm implements CsrfAwareActionInterface
     }
 
     /**
-     * If the session quote is empty (session cookie not sent on Affirm's cross-site POST),
-     * recover the guest quote from the signed quote_id in the confirm URL (valid for a limited time).
+     * Use the quote the confirm URL was made for. Affirm's cross-site POST may arrive without the session cookie, so
+     * the session has no quote; and a session can also hold another quote than the one Affirm's token is for (the
+     * cart was rebuilt, or checkout was started again). The signed quote_id in the URL was made together with the
+     * Affirm checkout, so when it is valid and names another active guest quote, that one wins. Anything else
+     * (no URL params, a bad or expired signature, a quote no longer active) leaves the session's quote as it is.
      *
      * @return void
      */
     private function restoreQuoteIfSessionLost()
     {
-        if ($this->quote && $this->quote->getId() && $this->quote->getGrandTotal()) {
+        $sessionQuoteId = $this->quote ? $this->quote->getId() : null;
+        $hasSessionQuote = $sessionQuoteId && $this->quote->getGrandTotal();
+        $quoteId = $this->request->getParam('quote_id');
+        if ($hasSessionQuote && (!$quoteId || (string)$quoteId === (string)$sessionQuoteId)) {
             return;
         }
-        $quoteId = $this->request->getParam('quote_id');
+        // A logged in shopper's own cart is not replaced from a URL
+        if ($hasSessionQuote && $this->quote->getCustomerId()) {
+            return;
+        }
         if (!$this->confirmUrlSignature->isValid(
             $quoteId,
             $this->request->getParam('quote_exp'),
