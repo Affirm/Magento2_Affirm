@@ -116,7 +116,8 @@ class ConfirmSessionRecoveryTest extends TestCase
             $signature,
             $this->cartRepository,
             $affirmConfig,
-            $this->logger
+            $this->logger,
+            $this->createMock(\Astound\Affirm\Helper\SentryReporter::class)
         );
     }
 
