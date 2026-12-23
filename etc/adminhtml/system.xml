@@ -159,11 +159,6 @@
                     <label>Sort Order</label>
                     <frontend_class>validate-number</frontend_class>
                 </field>
-                <field id="sentry_enabled" translate="label comment" type="select" sortOrder="105" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Send Error Reports to Affirm (Sentry)</label>
-                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment>When enabled, unexpected errors in the Affirm module are sent to Affirm's error monitoring service (Sentry), with the error message and code location. Off by default.</comment>
-                </field>
                 <field id="control" translate="label" type="select" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Plain Text Appearance</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
