@@ -14,8 +14,8 @@ use Magento\Framework\App\DeploymentConfig;
  */
 class ConfirmUrlSignature
 {
-    /** How long a confirm URL can be used to recover its quote */
-    public const LIFETIME = 86400;
+    /** Seconds a confirm URL can be used to recover its quote: one trip through Affirm, not a day */
+    public const LIFETIME = 3600;
 
     /** @var DeploymentConfig */
     private $deploymentConfig;
