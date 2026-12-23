@@ -320,6 +320,10 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             baseSubtotalWithDiscount: $this->quote->getBaseSubtotalWithDiscount(),
             util: $util
         );
+        // The Express buttons' page config carries no confirm URL: their pages can be cached for every visitor, so
+        // none may hold a visitor's signed quote. This response is built per shopper, on the click, and is never
+        // cached, so the shopper's own confirm URL (signed for redirect flow) is added here. Only for the shopper's
+        // cart: the product page purchase sets its own URLs.
         if ($isShopperCart && !empty($response['express_checkout'])) {
             $response['merchant_urls'] = [
                 'user_confirmation_url' => $this->urlBuilder->getUrl(
