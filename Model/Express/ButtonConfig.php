@@ -73,7 +73,8 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
 
-        // The cart page is never served from the full page cache, so only here may the URL carry this session's quote
+        // The cart page is never served from the full page cache, so only here may the URL carry this session's quote.
+        // Whether it does depends on Checkout Flow Type: only a redirect return carries the quote
         return $this->getCommonConfig($this->getGatewayConfig()) + [
             'cartActive' => true,
             'cartLayout' => $layout,
