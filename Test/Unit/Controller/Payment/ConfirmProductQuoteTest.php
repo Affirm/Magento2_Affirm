@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
+use Astound\Affirm\Helper\SentryReporter;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\Config;
 use Magento\Checkout\Model\Session;
@@ -83,7 +84,8 @@ class ConfirmProductQuoteTest extends TestCase
             $this->createMock(EventManagerInterface::class),
             $request,
             $cartRepository,
-            $config
+            $config,
+            $this->createMock(SentryReporter::class)
         );
     }
 
