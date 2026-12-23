@@ -53,7 +53,7 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutMinicartLayout();
 
-        return $this->getCommonConfig($this->getGatewayConfig()) + [
+        return $this->getCommonConfig() + [
             'minicartActive' => true,
             'layout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -73,7 +73,7 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
 
-        return $this->getCommonConfig($this->getGatewayConfig()) + [
+        return $this->getCommonConfig() + [
             'cartActive' => true,
             'cartLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -95,7 +95,7 @@ class ButtonConfig
 
         $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
 
-        return $this->getCommonConfig($this->getGatewayConfig()) + [
+        return $this->getCommonConfig() + [
             'pdpActive' => true,
             'pdpLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -116,11 +116,12 @@ class ButtonConfig
      * Carries no confirm URL: every button can be rendered into a page cached for all visitors, so none may hold
      * this visitor's quote. The confirm URL arrives with the click, in the merchant_urls of the checkout response.
      *
-     * @param array $gateway The gateway's config
      * @return array
      */
-    private function getCommonConfig(array $gateway)
+    private function getCommonConfig()
     {
+        $gateway = $this->getGatewayConfig();
+
         return [
             'storeCode' => $this->storeManager->getStore()->getCode(),
             'publicApiKey' => $gateway['apiKeyPublic'],
