@@ -95,9 +95,7 @@ class ButtonConfig
 
         $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
 
-        // The product page is cached for everyone: its confirm URL must not carry this visitor's quote id and
-        // signature. The product page buy has its own confirmation URL and does not use this one.
-        return $this->getCommonConfig(false) + [
+        return $this->withPlainConfirmUrl($this->getCommonConfig()) + [
             'pdpActive' => true,
             'pdpLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -105,16 +103,11 @@ class ButtonConfig
     }
 
     /**
-     * @param bool $withQuoteRecovery False for a page that is cached for all visitors: the confirm URL is then
-     *                                the plain one, without the quote id and signature of the current session
      * @return array
      */
-    private function getCommonConfig($withQuoteRecovery = true)
+    private function getCommonConfig()
     {
         $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
-        if (!$withQuoteRecovery && isset($gateway['merchant']['user_confirmation_url'])) {
-            $gateway['merchant']['user_confirmation_url'] = strtok($gateway['merchant']['user_confirmation_url'], '?');
-        }
 
         return [
             'storeCode' => $this->storeManager->getStore()->getCode(),
@@ -128,6 +121,22 @@ class ButtonConfig
                 'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
             ])
         ];
+    }
+
+    /**
+     * A copy of a button config whose confirm URL has no quote id or signature. The product page is cached for
+     * everyone, so its URL must not carry this visitor's; the product page buy has its own confirmation URL.
+     *
+     * @param array $config
+     * @return array
+     */
+    private function withPlainConfirmUrl(array $config)
+    {
+        if (isset($config['merchant']['user_confirmation_url'])) {
+            $config['merchant']['user_confirmation_url'] = strtok($config['merchant']['user_confirmation_url'], '?');
+        }
+
+        return $config;
     }
 
     /**
