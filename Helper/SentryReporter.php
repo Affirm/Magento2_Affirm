@@ -6,14 +6,13 @@ use Magento\Framework\Module\ResourceInterface;
 use Magento\Store\Model\ScopeInterface;
 
 /**
- * Reports this module's exceptions to Affirm's Sentry project, when the merchant turns it on.
+ * Reports this module's exceptions to Affirm's Sentry project.
  *
  * The module runs inside a merchant's application, so it uses a private Sentry client: no global
  * error handlers, no request data, and nothing from a Sentry setup the merchant may have of their own.
  */
 class SentryReporter
 {
-    const CONFIG_ENABLED = 'payment/affirm_gateway/sentry_enabled';
     const CONFIG_DSN = 'payment/affirm_gateway/sentry_dsn';
     const CONFIG_MODE = 'payment/affirm_gateway/mode';
 
@@ -49,10 +48,8 @@ class SentryReporter
     public function captureException(\Throwable $exception, string $transactionStep)
     {
         try {
-            if (!$this->scopeConfig->isSetFlag(self::CONFIG_ENABLED, ScopeInterface::SCOPE_STORE)
-                // Absent when the module was copied into app/code rather than installed with Composer
-                || !class_exists(\Sentry\ClientBuilder::class)
-            ) {
+            // Absent when the module was copied into app/code rather than installed with Composer
+            if (!class_exists(\Sentry\ClientBuilder::class)) {
                 return;
             }
             $dsn = (string)$this->scopeConfig->getValue(self::CONFIG_DSN, ScopeInterface::SCOPE_STORE);
