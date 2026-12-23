@@ -41,6 +41,7 @@ use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config;
 use Astound\Affirm\Api\AffirmLoggerInterface;
+use Astound\Affirm\Helper\SentryReporter;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -128,6 +129,11 @@ class Confirm implements CsrfAwareActionInterface
     private $logger;
 
     /**
+     * @var SentryReporter
+     */
+    private $sentryReporter;
+
+    /**
      * Inject objects to the Confirm action
      *
      * @param Session                   $checkoutSession
@@ -137,6 +143,7 @@ class Confirm implements CsrfAwareActionInterface
      * @param RequestInterface          $request
      * @param GuestCartRepositoryInterface $guestCartRepository
      * @param AffirmLoggerInterface     $logger
+     * @param SentryReporter            $sentryReporter
      */
     public function __construct(
         Checkout                $checkout,
@@ -149,10 +156,12 @@ class Confirm implements CsrfAwareActionInterface
         ConfirmUrlSignature $confirmUrlSignature,
         CartRepositoryInterface $cartRepository,
         Config $affirmConfig,
-        AffirmLoggerInterface $logger
+        AffirmLoggerInterface $logger,
+        SentryReporter $sentryReporter
     ) {
         $this->affirmConfig = $affirmConfig;
         $this->logger = $logger;
+        $this->sentryReporter = $sentryReporter;
         $this->guestCartRepository = $guestCartRepository;
         $this->confirmUrlSignature = $confirmUrlSignature;
         $this->cartRepository = $cartRepository;
@@ -333,6 +342,7 @@ class Confirm implements CsrfAwareActionInterface
                 );
                 return $resultRedirect->setPath('checkout/cart');
             } catch (\Exception $e) {
+                $this->sentryReporter->captureException($e, 'confirm');
                 $this->messageManager->addExceptionMessage(
                     $e,
                     __('We can\'t place the order.')
