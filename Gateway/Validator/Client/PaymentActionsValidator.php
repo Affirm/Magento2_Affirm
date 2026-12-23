@@ -20,7 +20,7 @@ namespace Astound\Affirm\Gateway\Validator\Client;
 
 use Magento\Payment\Gateway\Helper\SubjectReader;
 use Astound\Affirm\Gateway\Helper\Util;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 use Magento\Payment\Gateway\Validator\ResultInterface;
 use Magento\Payment\Gateway\Validator\ResultInterfaceFactory;
@@ -33,7 +33,7 @@ class PaymentActionsValidator extends AbstractResponseValidator
     /**
      * Affirm logger; also reports declines to Affirm's error tracker
      *
-     * @var LoggerInterface
+     * @var AffirmLoggerInterface
      */
     public $logger;
 
@@ -48,12 +48,12 @@ class PaymentActionsValidator extends AbstractResponseValidator
      * Inject result factory and logger
      * 
      * @param ResultInterfaceFactory $resultFactory
-     * @param LoggerInterface $logger
+     * @param AffirmLoggerInterface $logger
      * @param Util $util
      */
     public function __construct(
         ResultInterfaceFactory $resultFactory,
-        LoggerInterface $logger,
+        AffirmLoggerInterface $logger,
         Util $util
     ) {
         $this->logger = $logger;

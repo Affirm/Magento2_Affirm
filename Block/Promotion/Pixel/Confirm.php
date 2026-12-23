@@ -40,7 +40,7 @@ use Magento\Framework\View\Element\Template;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Astound\Affirm\Gateway\Helper\Util;
 use Astound\Affirm\Helper\Pixel;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Math\Random;
 
 /**
@@ -74,7 +74,7 @@ class Confirm extends \Magento\Framework\View\Element\Template
     /**
      * Affirm logging tool
      *
-     * @var LoggerInterface
+     * @var AffirmLoggerInterface
      */
     public $logger;
 
@@ -84,7 +84,7 @@ class Confirm extends \Magento\Framework\View\Element\Template
      * @param \Magento\Sales\Model\ResourceModel\Order\CollectionFactory $salesOrderCollection
      * @param \Magento\Checkout\Model\Session $checkoutSession
      * @param Pixel          $helperPixelAffirm
-     * @param LoggerInterface $logger
+     * @param AffirmLoggerInterface $logger
      * @param array $data
      */
     public function __construct(
@@ -93,7 +93,7 @@ class Confirm extends \Magento\Framework\View\Element\Template
         \Magento\Sales\Model\ResourceModel\Order\CollectionFactory $salesOrderCollection,
         \Magento\Checkout\Model\Session $checkoutSession,
         Pixel $helperPixelAffirm,
-        LoggerInterface $logger,
+        AffirmLoggerInterface $logger,
         array $data = []
     ) {
         $this->affirmPixelHelper = $helperPixelAffirm;

@@ -8,7 +8,7 @@ use Monolog\Handler\AbstractProcessingHandler;
 
 /**
  * Destination that sends a record to Affirm's error tracker. Only a record that carries the `affirm_report` context
- * (see LoggerInterface) is sent; the rest are not for Affirm.
+ * (see AffirmLoggerInterface) is sent; the rest are not for Affirm.
  */
 class TrackerHandler extends AbstractProcessingHandler
 {

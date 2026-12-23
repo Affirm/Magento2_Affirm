@@ -26,7 +26,7 @@ use Magento\Framework\Event\Observer;
 use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\ScopeInterface;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 
 /**
  * Customer Observer Model
@@ -72,7 +72,7 @@ class AfterShipmentSaveObserver implements ObserverInterface
     /**
      * Affirm logging instance
      *
-     * @var LoggerInterface
+     * @var AffirmLoggerInterface
      */
     public $logger;
 
@@ -82,14 +82,14 @@ class AfterShipmentSaveObserver implements ObserverInterface
      * @param OrderRepositoryInterface $orderRepository
      * @param Client        $httpClientFactory
      * @param ScopeConfigInterface     $scopeConfig
-     * @param LoggerInterface                   $logger
+     * @param AffirmLoggerInterface                   $logger
      */
     public function __construct(
         OrderRepositoryInterface $orderRepository,
         Client $httpClientFactory,
         ScopeConfigInterface $scopeConfig,
         StoreManagerInterface $storeManager,
-        LoggerInterface $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->orderRepository = $orderRepository;
         $this->httpClientFactory = $httpClientFactory;

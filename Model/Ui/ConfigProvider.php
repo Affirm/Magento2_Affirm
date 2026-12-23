@@ -23,7 +23,7 @@ use Magento\Checkout\Model\ConfigProviderInterface;
 use Magento\Payment\Gateway\ConfigInterface;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config as ConfigAffirm;
 use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
@@ -80,7 +80,7 @@ class ConfigProvider implements ConfigProviderInterface
     public $checkoutSession;
 
     /**
-     * @var LoggerInterface
+     * @var AffirmLoggerInterface
      */
     private $logger;
 
@@ -106,7 +106,7 @@ class ConfigProvider implements ConfigProviderInterface
         CheckoutSession $checkoutSession,
         ProductMetadataInterface $productMetadata,
         ConfigAffirm $configAffirm,
-        LoggerInterface $logger,
+        AffirmLoggerInterface $logger,
         ConfirmUrlSignature $confirmUrlSignature
     ) {
         $this->logger = $logger;

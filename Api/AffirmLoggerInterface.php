@@ -13,6 +13,6 @@ namespace Astound\Affirm\Api;
  * - `affirm_report`: ['transaction_step' => string, 'error_type' => string, 'error_message' => string|null,
  *   'is_telesales' => bool], marks the record as one to send to Affirm's error tracker as well.
  */
-interface LoggerInterface extends \Psr\Log\LoggerInterface
+interface AffirmLoggerInterface extends \Psr\Log\LoggerInterface
 {
 }

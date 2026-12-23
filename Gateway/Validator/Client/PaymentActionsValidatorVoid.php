@@ -19,7 +19,7 @@
 namespace Astound\Affirm\Gateway\Validator\Client;
 
 use Magento\Payment\Gateway\Helper\SubjectReader;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 use Astound\Affirm\Gateway\Helper\Util;
 use Magento\Payment\Gateway\Validator\ResultInterface;
@@ -39,7 +39,7 @@ class PaymentActionsValidatorVoid extends PaymentActionsValidator
     
     public function __construct(
         ResultInterfaceFactory $resultFactory,
-        LoggerInterface $logger,
+        AffirmLoggerInterface $logger,
         Util $util
     )
     {
