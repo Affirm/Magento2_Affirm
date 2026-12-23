@@ -18,6 +18,8 @@ class ButtonConfigPDPTest extends TestCase
         $affirmConfig->method('getExpressCheckoutPdpLayout')->willReturn(
             $layout ?? PDPLayout::getDefaultLayout(PDPLayout::STYLE_BUY_NOW)
         );
+        $affirmConfig->method('isExpressCheckoutMinicartActive')->willReturn(true);
+        $affirmConfig->method('getExpressCheckoutMinicartLayout')->willReturn('<div></div>');
         $affirmConfig->method('isExpressCheckoutCartActive')->willReturn(true);
         $affirmConfig->method('getExpressCheckoutCartLayout')->willReturn('<div></div>');
         $provider = $this->createMock(ConfigProvider::class);
@@ -61,6 +63,18 @@ class ButtonConfigPDPTest extends TestCase
         $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getPdpConfig();
 
         // The product page is cached for everyone
+        $this->assertSame(
+            'https://shop.example.com/affirm/payment/confirm/',
+            $config['merchant']['user_confirmation_url']
+        );
+    }
+
+    public function testMinicartConfigConfirmUrlHasNoQuoteOfTheVisitor(): void
+    {
+        $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
+        $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getMinicartConfig();
+
+        // The minicart is in every page, and pages are cached for everyone
         $this->assertSame(
             'https://shop.example.com/affirm/payment/confirm/',
             $config['merchant']['user_confirmation_url']

@@ -53,7 +53,7 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutMinicartLayout();
 
-        return $this->getCommonConfig() + [
+        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
             'minicartActive' => true,
             'layout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -73,7 +73,8 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
 
-        return $this->getCommonConfig() + [
+        // The cart page is never served from the full page cache, so only here may the URL carry this session's quote
+        return $this->getCommonConfig($this->getGatewayConfig()) + [
             'cartActive' => true,
             'cartLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -95,7 +96,7 @@ class ButtonConfig
 
         $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
 
-        return $this->withPlainConfirmUrl($this->getCommonConfig()) + [
+        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
             'pdpActive' => true,
             'pdpLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -103,12 +104,23 @@ class ButtonConfig
     }
 
     /**
+     * The gateway's config, whose confirm URL carries the quote id and signature of the current session
+     *
      * @return array
      */
-    private function getCommonConfig()
+    private function getGatewayConfig()
     {
-        $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+        return $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+    }
 
+    /**
+     * @param array $gateway The gateway's config: with the plain confirm URL for any button that can be rendered
+     *                       into a page cached for all visitors (minicart, product page), the full one only where
+     *                       the page is private to the session
+     * @return array
+     */
+    private function getCommonConfig(array $gateway)
+    {
         return [
             'storeCode' => $this->storeManager->getStore()->getCode(),
             'publicApiKey' => $gateway['apiKeyPublic'],
@@ -124,8 +136,8 @@ class ButtonConfig
     }
 
     /**
-     * A copy of a button config whose confirm URL has no quote id or signature. The product page is cached for
-     * everyone, so its URL must not carry this visitor's; the product page buy has its own confirmation URL.
+     * A copy of the gateway config whose confirm URL has no quote id or signature. The product page is cached for
+     * everyone, and so is the minicart (it is on every page), so their URL must not carry this visitor's quote.
      *
      * @param array $config
      * @return array
