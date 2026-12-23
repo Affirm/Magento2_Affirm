@@ -20,9 +20,13 @@ class ConfigProviderConfirmUrlTest extends TestCase
 {
     private function quote($id, $customerId = null): Quote
     {
-        $quote = $this->createMock(Quote::class);
+        // getCustomerId() is a magic accessor over the quote's data, so it cannot be configured on a mock
+        $quote = $this->getMockBuilder(Quote::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getId'])
+            ->getMock();
         $quote->method('getId')->willReturn($id);
-        $quote->method('getCustomerId')->willReturn($customerId);
+        $quote->setData('customer_id', $customerId);
         return $quote;
     }
 
