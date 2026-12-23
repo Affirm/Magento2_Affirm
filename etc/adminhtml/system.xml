@@ -299,9 +299,9 @@
                         <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     </field>
                 </group>
-                <group id="logging" translate="label comment" sortOrder="130" showInDefault="1" showInWebsite="0" showInStore="0">
+                <group id="logging" translate="label comment" sortOrder="210" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Logging</label>
-                    <comment>Where Affirm log records go. Each destination stores records at or above its level; Off stops it. The admin database level can also be changed above the Affirm Error Logs grid (System &gt; Tools).</comment>
+                    <comment>Where Affirm log records go. Each destination stores records at or above its level; Off stops it. The admin database level can also be changed above the Affirm Error Logs grid (System &gt; Extensions).</comment>
                     <field id="log_level_file" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
                         <label>Log file (var/log/affirm.log)</label>
                         <config_path>payment/affirm_gateway/log_level_file</config_path>
