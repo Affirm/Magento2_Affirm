@@ -26,8 +26,14 @@ class ConfigProviderConfirmUrlTest extends TestCase
         return $quote;
     }
 
-    private function provider($sessionQuoteId, bool $signKey = true, $sessionCustomerId = null): ConfigProvider
-    {
+    private function provider(
+        $sessionQuoteId,
+        bool $signKey = true,
+        $sessionCustomerId = null,
+        string $flow = 'redirect'
+    ): ConfigProvider {
+        $affirmConfig = $this->createMock(ConfigAffirm::class);
+        $affirmConfig->method('getCheckoutFlowType')->willReturn($flow);
         $session = $this->createMock(CheckoutSession::class);
         $session->method('getQuoteId')->willReturn($sessionQuoteId);
         $session->method('getQuote')->willReturn($this->quote($sessionQuoteId, $sessionCustomerId));
@@ -41,7 +47,7 @@ class ConfigProviderConfirmUrlTest extends TestCase
             $this->createMock(UrlInterface::class),
             $session,
             $this->createMock(ProductMetadataInterface::class),
-            $this->createMock(ConfigAffirm::class),
+            $affirmConfig,
             $this->createMock(Logger::class),
             $signature
         );
@@ -80,5 +86,10 @@ class ConfigProviderConfirmUrlTest extends TestCase
             ['_secure' => true],
             $this->provider(42)->getConfirmUrlParams($this->quote(77, 9))
         );
+    }
+
+    public function testModalModeUsesThePlainUrlBecauseItsReturnIsNotCrossSite(): void
+    {
+        $this->assertSame(['_secure' => true], $this->provider(42, true, null, 'modal')->getConfirmUrlParams());
     }
 }
