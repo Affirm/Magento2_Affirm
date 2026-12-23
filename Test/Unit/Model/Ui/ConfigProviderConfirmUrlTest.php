@@ -9,6 +9,7 @@ use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\UrlInterface;
 use Magento\Payment\Gateway\ConfigInterface;
+use Magento\Quote\Model\Quote;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,10 +18,19 @@ use PHPUnit\Framework\TestCase;
  */
 class ConfigProviderConfirmUrlTest extends TestCase
 {
-    private function provider($sessionQuoteId, bool $signKey = true): ConfigProvider
+    private function quote($id, $customerId = null): Quote
+    {
+        $quote = $this->createMock(Quote::class);
+        $quote->method('getId')->willReturn($id);
+        $quote->method('getCustomerId')->willReturn($customerId);
+        return $quote;
+    }
+
+    private function provider($sessionQuoteId, bool $signKey = true, $sessionCustomerId = null): ConfigProvider
     {
         $session = $this->createMock(CheckoutSession::class);
         $session->method('getQuoteId')->willReturn($sessionQuoteId);
+        $session->method('getQuote')->willReturn($this->quote($sessionQuoteId, $sessionCustomerId));
         $signature = $this->createMock(ConfirmUrlSignature::class);
         $signature->method('getParams')->willReturnCallback(
             fn($id) => $signKey ? ['quote_id' => (string)$id, 'quote_exp' => '1', 'quote_sig' => 'sig-' . $id] : []
@@ -47,7 +57,7 @@ class ConfigProviderConfirmUrlTest extends TestCase
 
     public function testAGivenQuoteIsUsedInsteadOfTheSessionsOne(): void
     {
-        $params = $this->provider(42)->getConfirmUrlParams(77);
+        $params = $this->provider(42)->getConfirmUrlParams($this->quote(77));
 
         $this->assertSame('77', $params['_query']['quote_id']);
         $this->assertSame('sig-77', $params['_query']['quote_sig']);
@@ -61,5 +71,14 @@ class ConfigProviderConfirmUrlTest extends TestCase
     public function testWithoutAQuoteTheUrlIsThePlainOne(): void
     {
         $this->assertSame(['_secure' => true], $this->provider(null)->getConfirmUrlParams());
+    }
+
+    public function testACustomersQuoteIsNotSignedBecauseRecoveryRefusesIt(): void
+    {
+        $this->assertSame(['_secure' => true], $this->provider(42, true, 9)->getConfirmUrlParams());
+        $this->assertSame(
+            ['_secure' => true],
+            $this->provider(42)->getConfirmUrlParams($this->quote(77, 9))
+        );
     }
 }

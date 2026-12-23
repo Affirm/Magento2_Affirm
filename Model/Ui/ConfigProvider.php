@@ -86,7 +86,7 @@ class ConfigProvider implements ConfigProviderInterface
     /**
      * @var ConfirmUrlSignature
      */
-    public $confirmUrlSignature;
+    private $confirmUrlSignature;
 
     /**
      * Inject all needed object for getting data from config
@@ -120,16 +120,22 @@ class ConfigProvider implements ConfigProviderInterface
     /**
      * Confirm URL params. Besides _secure, carry the quote id and a signature so the
      * confirm action can recover the quote if the session cookie is not sent back by
-     * Affirm's cross-site POST (SameSite=Lax/Strict).
+     * Affirm's cross-site POST (SameSite=Lax/Strict). Only a guest quote is named: recovery
+     * refuses a customer's, who must come back with their own session.
      *
-     * @param int|string|null $quoteId The quote of the checkout; the session's quote when not given
+     * @param \Magento\Quote\Model\Quote|null $quote The quote of the checkout; the session's quote when not given
      * @return array
      */
-    public function getConfirmUrlParams($quoteId = null)
+    public function getConfirmUrlParams($quote = null)
     {
         $params = ['_secure' => true];
-        $quoteId = $quoteId ?: $this->checkoutSession->getQuoteId();
-        $signed = $quoteId ? $this->confirmUrlSignature->getParams($quoteId) : [];
+        if ($quote === null && $this->checkoutSession->getQuoteId()) {
+            $quote = $this->checkoutSession->getQuote();
+        }
+        if (!$quote || !$quote->getId() || $quote->getCustomerId()) {
+            return $params;
+        }
+        $signed = $this->confirmUrlSignature->getParams($quote->getId());
         if ($signed) {
             $params['_query'] = $signed;
         }

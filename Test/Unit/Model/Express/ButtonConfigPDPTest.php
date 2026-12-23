@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 class ButtonConfigPDPTest extends TestCase
 {
-    private function buttonConfig(bool $pdpActive, ?string $layout = null, array $merchant = null): ButtonConfig
+    private function buttonConfig(bool $pdpActive, ?string $layout = null, ?array $merchant = null): ButtonConfig
     {
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('isExpressCheckoutPdpActive')->willReturn($pdpActive);

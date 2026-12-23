@@ -112,7 +112,7 @@ class InlineCheckout implements InlineCheckoutInterface
             return json_encode(array(
                 'merchant' => array(
                     'user_confirmation_url'        => $this->urlBuilder
-                        ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote->getId())),
+                        ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote)),
                     'user_cancel_url'              => $this->urlBuilder
                         ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                     'user_confirmation_url_action' => 'POST',
@@ -128,7 +128,7 @@ class InlineCheckout implements InlineCheckoutInterface
         $checkoutObject = array(
             'merchant' => array(
                 'user_confirmation_url'        => $this->urlBuilder
-                    ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote->getId())),
+                    ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote)),
                 'user_cancel_url'              => $this->urlBuilder
                     ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                 'user_confirmation_url_action' => 'POST',

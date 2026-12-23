@@ -5,6 +5,7 @@ use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
 use Magento\Checkout\Model\Session;
+use Magento\Framework\App\DeploymentConfig;
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
@@ -47,6 +48,24 @@ class ConfirmSessionRecoveryTest extends TestCase
         return $quote;
     }
 
+    /**
+     * The real signature class, so the tests fail if the parameters are read in the wrong order
+     */
+    private function signature(): ConfirmUrlSignature
+    {
+        $deploymentConfig = $this->createMock(DeploymentConfig::class);
+        $deploymentConfig->method('get')->with('crypt/key')->willReturn('test-crypt-key');
+        return new ConfirmUrlSignature($deploymentConfig);
+    }
+
+    /**
+     * The query parameters a confirm URL for a quote carries
+     */
+    private function signed(int $quoteId, ?int $now = null): array
+    {
+        return $this->signature()->getParams($quoteId, $now);
+    }
+
     private function confirm(array $params, Quote $sessionQuote): Confirm
     {
         $request = $this->createMock(Http::class);
@@ -56,10 +75,7 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->session = $this->createMock(Session::class);
         $this->session->method('getQuote')->willReturn($sessionQuote);
 
-        $signature = $this->createMock(ConfirmUrlSignature::class);
-        $signature->method('isValid')->willReturnCallback(
-            fn($id, $expires, $sig) => $expires === '9999999999' && $sig === 'sig-' . $id
-        );
+        $signature = $this->signature();
 
         $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
 
@@ -91,7 +107,7 @@ class ConfirmSessionRecoveryTest extends TestCase
     public function testAnEmptySessionGetsTheQuoteOfTheSignedUrl(): void
     {
         $guestQuote = $this->quote(42, 100.0);
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(null));
+        $confirm = $this->confirm($this->signed(42), $this->quote(null));
         $this->cartRepository->expects($this->once())->method('getActive')->with(42)->willReturn($guestQuote);
 
         $this->session->expects($this->once())->method('replaceQuote')->with($guestQuote);
@@ -102,7 +118,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testASessionQuoteThatTheUrlNamesIsLeftAlone(): void
     {
-        $confirm = $this->confirm(['quote_id' => '7', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-7'], $this->quote(7, 55.0));
+        $confirm = $this->confirm($this->signed(7), $this->quote(7, 55.0));
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -121,7 +137,7 @@ class ConfirmSessionRecoveryTest extends TestCase
     public function testTheSignedQuoteWinsOverADifferentSessionQuote(): void
     {
         $guestQuote = $this->quote(42, 100.0);
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(50, 55.0));
+        $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0));
         $this->cartRepository->expects($this->once())->method('getActive')->with(42)->willReturn($guestQuote);
 
         $this->session->expects($this->once())->method('replaceQuote')->with($guestQuote);
@@ -132,7 +148,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testADifferentSessionQuoteStaysWhenTheSignedQuoteIsNotActive(): void
     {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(50, 55.0));
+        $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0));
         $this->cartRepository->method('getActive')->willThrowException(new NoSuchEntityException());
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -150,7 +166,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testALoggedInShoppersCartIsNotReplacedFromTheUrl(): void
     {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(50, 55.0, 9));
+        $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0, 9));
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -168,7 +184,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testAnExpiredUrlIsNotTrusted(): void
     {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '1', 'quote_sig' => 'sig-42'], $this->quote(null));
+        $confirm = $this->confirm($this->signed(42, 1), $this->quote(null));
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -186,7 +202,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testAQuoteThatNoLongerExistsOrIsNotActiveChangesNothing(): void
     {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(null));
+        $confirm = $this->confirm($this->signed(42), $this->quote(null));
         $this->cartRepository->method('getActive')->willThrowException(new NoSuchEntityException());
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -195,7 +211,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testTheQuoteOfACustomerNeedsTheirOwnSession(): void
     {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'], $this->quote(null));
+        $confirm = $this->confirm($this->signed(42), $this->quote(null));
         $this->cartRepository->method('getActive')->willReturn($this->quote(42, 100.0, 9));
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -205,7 +221,7 @@ class ConfirmSessionRecoveryTest extends TestCase
     public function testAProductPagePurchaseDoesNotUseTheSignedUrl(): void
     {
         $confirm = $this->confirm(
-            ['express_cart_id' => str_repeat('a', 32), 'quote_id' => '42', 'quote_exp' => '9999999999', 'quote_sig' => 'sig-42'],
+            ['express_cart_id' => str_repeat('a', 32)] + $this->signed(42),
             $this->quote(null)
         );
         $this->cartRepository->expects($this->never())->method('getActive');
