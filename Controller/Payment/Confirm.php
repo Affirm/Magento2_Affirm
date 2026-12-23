@@ -222,7 +222,7 @@ class Confirm implements CsrfAwareActionInterface
         $quoteId = $this->request->getParam('quote_id');
         if (!is_scalar($quoteId)) {
             // ?quote_id[]=1 is not a quote id
-            $quoteId = null;
+            return;
         }
         if (!$this->confirmUrlSignature->isValid(
             $quoteId,
