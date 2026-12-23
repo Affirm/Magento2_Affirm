@@ -81,12 +81,15 @@ class ButtonConfigPDPTest extends TestCase
         );
     }
 
-    public function testCartConfigKeepsTheQuoteInTheConfirmUrl(): void
+    public function testCartConfigConfirmUrlHasNoQuoteEitherBecauseTheClickBringsIt(): void
     {
         $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
         $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getCartConfig();
 
-        $this->assertSame($url, $config['merchant']['user_confirmation_url']);
+        $this->assertSame(
+            'https://shop.example.com/affirm/payment/confirm/',
+            $config['merchant']['user_confirmation_url']
+        );
     }
 
     public function testPdpConfigUsesTheConfiguredLayout(): void

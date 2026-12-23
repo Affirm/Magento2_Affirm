@@ -28,6 +28,8 @@ use Astound\Affirm\Model\Config as Config;
 use Astound\Affirm\Logger\Logger;
 use Magento\Framework\Math\Random;
 use Magento\Catalog\Helper\Image as ImageHelper;
+use Magento\Framework\UrlInterface;
+use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Directory\Model\Region;
 
 /**
@@ -130,6 +132,16 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
     private $imageHelper;
 
     /**
+     * @var UrlInterface
+     */
+    private $urlBuilder;
+
+    /**
+     * @var ConfigProvider
+     */
+    private $configProvider;
+
+    /**
      * Initialize affirm checkout
      *
      * @param Session                                    $checkoutSession
@@ -142,6 +154,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      * @param Logger                                     $logger
      * @param Region                                     $region
      * @param ImageHelper                                $imageHelper
+     * @param UrlInterface                               $urlBuilder
+     * @param ConfigProvider                             $configProvider
      */
     public function __construct(
         Session $checkoutSession,
@@ -154,6 +168,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         Logger $logger,
         Region $region,
         ImageHelper $imageHelper,
+        UrlInterface $urlBuilder,
+        ConfigProvider $configProvider
     ) {
         $this->checkoutSession = $checkoutSession;
         $this->quote = $this->checkoutSession->getQuote();
@@ -166,6 +182,8 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         $this->logger = $logger;
         $this->region = $region;
         $this->imageHelper = $imageHelper;
+        $this->urlBuilder = $urlBuilder;
+        $this->configProvider = $configProvider;
     }
 
     /**
@@ -302,6 +320,14 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
             baseSubtotalWithDiscount: $this->quote->getBaseSubtotalWithDiscount(),
             util: $util
         );
+        if ($isShopperCart && !empty($response['express_checkout'])) {
+            $response['merchant_urls'] = [
+                'user_confirmation_url' => $this->urlBuilder->getUrl(
+                    'affirm/payment/confirm',
+                    $this->configProvider->getConfirmUrlParams($this->quote)
+                )
+            ];
+        }
         $financingProgramValue = $this->helper->getFinancingProgramValue();
         if ($financingProgramValue) {
             $response['financing_program'] = $financingProgramValue;

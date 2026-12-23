@@ -73,9 +73,8 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
 
-        // The cart page is never served from the full page cache, so only here may the URL carry this session's quote.
-        // Whether it does depends on Checkout Flow Type: only a redirect return carries the quote
-        return $this->getCommonConfig($this->getGatewayConfig()) + [
+        // The shopper's own confirm URL, with their quote, comes with the click (initCheckout), not with the page
+        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
             'cartActive' => true,
             'cartLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -105,7 +104,7 @@ class ButtonConfig
     }
 
     /**
-     * The gateway's config, whose confirm URL carries the quote id and signature of the current session
+     * The gateway's config, whose confirm URL may carry the quote id and signature of the current session
      *
      * @return array
      */
@@ -115,9 +114,8 @@ class ButtonConfig
     }
 
     /**
-     * @param array $gateway The gateway's config: with the plain confirm URL for any button that can be rendered
-     *                       into a page cached for all visitors (minicart, product page), the full one only where
-     *                       the page is private to the session
+     * @param array $gateway The gateway's config, with the plain confirm URL: every button can be rendered into a
+     *                       page cached for all visitors
      * @return array
      */
     private function getCommonConfig(array $gateway)
@@ -137,8 +135,9 @@ class ButtonConfig
     }
 
     /**
-     * A copy of the gateway config whose confirm URL has no quote id or signature. The product page is cached for
-     * everyone, and so is the minicart (it is on every page), so their URL must not carry this visitor's quote.
+     * A copy of the gateway config whose confirm URL has no quote id or signature. The product page and the minicart
+     * are cached for everyone, and the cart's markup can be too, so none may carry this visitor's quote. The shopper's
+     * own URL arrives with the click.
      *
      * @param array $config
      * @return array
