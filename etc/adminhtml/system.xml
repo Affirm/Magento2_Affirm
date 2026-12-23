@@ -320,12 +320,6 @@
                         <config_path>payment/affirm_gateway/log_level_tracker</config_path>
                         <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
                     </field>
-                    <field id="log_level_sentry" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
-                        <label>Sentry error reporting</label>
-                        <comment>Reports failures of the Affirm extension, on the server and in the checkout pages, to Affirm's Sentry project. Off stops both.</comment>
-                        <config_path>payment/affirm_gateway/log_level_sentry</config_path>
-                        <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
-                    </field>
                 </group>
             </group>
         </section>

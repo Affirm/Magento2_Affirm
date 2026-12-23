@@ -19,7 +19,6 @@
                 <error_log_level>300</error_log_level>
                 <log_level_file>100</log_level_file>
                 <log_level_tracker>400</log_level_tracker>
-                <log_level_sentry>400</log_level_sentry>
                 <sentry_dsn>https://3b84e16adab279ef2905ebbf09a112b4@o4506950416203776.ingest.us.sentry.io/4512652193038336</sentry_dsn>
                 <model>OnePicaAffirmGatewayFacade</model>
                 <region>United States</region>
