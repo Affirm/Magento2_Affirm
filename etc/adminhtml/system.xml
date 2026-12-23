@@ -304,17 +304,19 @@
                     <comment>Where Affirm log records go. Each destination stores records at or above its level; Off stops it. The admin database level can also be changed above the Affirm Error Logs grid (System &gt; Extensions).</comment>
                     <field id="log_level_file" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
                         <label>Log file (var/log/affirm.log)</label>
+                        <comment>Writes Affirm records to var/log/affirm.log on the server. Keep at Debug while troubleshooting: it includes API requests and responses. Use Warning or higher in production to keep the file small.</comment>
                         <config_path>payment/affirm_gateway/log_level_file</config_path>
                         <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
                     </field>
                     <field id="error_log_level" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
                         <label>Admin database (Affirm Error Logs)</label>
+                        <comment>Stores records in the Affirm Error Logs grid under System &gt; Extensions, where admins can search and review them. Records are kept in the database, so a higher level means fewer rows.</comment>
                         <config_path>payment/affirm_gateway/error_log_level</config_path>
                         <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
                     </field>
                     <field id="log_level_tracker" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
                         <label>Affirm error reporting</label>
-                        <comment>Sends declined and failed payment requests to Affirm for monitoring.</comment>
+                        <comment>Sends declined payments and failed Affirm API requests to Affirm so they can monitor and support the integration. Only records that carry a report are sent. Off stops it.</comment>
                         <config_path>payment/affirm_gateway/log_level_tracker</config_path>
                         <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
                     </field>
