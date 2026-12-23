@@ -40,6 +40,7 @@ use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Helper\SentryReporter;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -111,6 +112,11 @@ class Confirm implements CsrfAwareActionInterface
 
 
     /**
+     * @var SentryReporter
+     */
+    private $sentryReporter;
+
+    /**
      * Inject objects to the Confirm action
      *
      * @param Session                   $checkoutSession
@@ -120,6 +126,7 @@ class Confirm implements CsrfAwareActionInterface
      * @param RequestInterface          $request
      * @param GuestCartRepositoryInterface $guestCartRepository
      * @param Config                    $affirmConfig
+     * @param SentryReporter            $sentryReporter
      */
     public function __construct(
         Checkout                $checkout,
@@ -129,9 +136,11 @@ class Confirm implements CsrfAwareActionInterface
         EventManagerInterface $_eventManager,
         RequestInterface $request,
         GuestCartRepositoryInterface $guestCartRepository,
-        Config $affirmConfig
+        Config $affirmConfig,
+        SentryReporter $sentryReporter
     ) {
         $this->affirmConfig = $affirmConfig;
+        $this->sentryReporter = $sentryReporter;
         $this->guestCartRepository = $guestCartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
@@ -261,6 +270,7 @@ class Confirm implements CsrfAwareActionInterface
                 );
                 return $resultRedirect->setPath('checkout/cart');
             } catch (\Exception $e) {
+                $this->sentryReporter->captureException($e, 'confirm');
                 $this->messageManager->addExceptionMessage(
                     $e,
                     __('We can\'t place the order.')
