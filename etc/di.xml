@@ -339,7 +339,7 @@
                 <item name="file" xsi:type="object">Astound\Affirm\Logger\Destination\File</item>
                 <item name="db" xsi:type="object">Astound\Affirm\Logger\Destination\Db</item>
                 <item name="tracker" xsi:type="object">Astound\Affirm\Logger\Destination\Tracker</item>
-                <item name="sentry" xsi:type="object">Astound\Affirm\Logger\Destination\Sentry</item>
+                <item name="sentry" xsi:type="object">Astound\Affirm\Logger\SentryHandler</item>
             </argument>
             <argument name="processors" xsi:type="array">
                 <item name="redact" xsi:type="object">Astound\Affirm\Logger\Processor\Redactor</item>
@@ -379,13 +379,12 @@
             <argument name="errorTracker" xsi:type="object">Astound\Affirm\Helper\ErrorTracker\Proxy</argument>
         </arguments>
     </type>
-    <virtualType name="Astound\Affirm\Logger\Destination\Sentry" type="Astound\Affirm\Logger\ConfiguredHandler">
+    <!-- Sentry reporting is always on (it only needs the DSN) and has no admin setting. -->
+    <type name="Astound\Affirm\Logger\SentryHandler">
         <arguments>
-            <argument name="handler" xsi:type="object">Astound\Affirm\Logger\SentryHandler</argument>
-            <argument name="configPath" xsi:type="string">payment/affirm_gateway/log_level_sentry</argument>
-            <argument name="defaultLevel" xsi:type="number">400</argument>
+            <argument name="level" xsi:type="number">400</argument>
         </arguments>
-    </virtualType>
+    </type>
     <type name="Astound\Affirm\Logger\DbHandler">
         <arguments>
             <argument name="storeManager" xsi:type="object">Magento\Store\Model\StoreManagerInterface\Proxy</argument>
