@@ -372,6 +372,12 @@
             <argument name="defaultLevel" xsi:type="number">400</argument>
         </arguments>
     </virtualType>
+    <!-- ErrorTracker depends on Model\Config, which depends on the logger; the proxy breaks that loop. -->
+    <type name="Astound\Affirm\Logger\TrackerHandler">
+        <arguments>
+            <argument name="errorTracker" xsi:type="object">Astound\Affirm\Helper\ErrorTracker\Proxy</argument>
+        </arguments>
+    </type>
     <type name="Astound\Affirm\Logger\DbHandler">
         <arguments>
             <argument name="storeManager" xsi:type="object">Magento\Store\Model\StoreManagerInterface\Proxy</argument>
