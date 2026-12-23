@@ -57,39 +57,30 @@ class ButtonConfigPDPTest extends TestCase
         $this->assertFalse($config['promo']);
     }
 
-    public function testPdpConfigConfirmUrlHasNoQuoteOfTheVisitor(): void
+    public function testPdpConfigHasNoConfirmUrlOfTheVisitor(): void
     {
         $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
         $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getPdpConfig();
 
-        // The product page is cached for everyone
-        $this->assertSame(
-            'https://shop.example.com/affirm/payment/confirm/',
-            $config['merchant']['user_confirmation_url']
-        );
+        // The product page is cached for everyone; the click brings the URL
+        $this->assertArrayNotHasKey('user_confirmation_url', $config['merchant']);
     }
 
-    public function testMinicartConfigConfirmUrlHasNoQuoteOfTheVisitor(): void
+    public function testMinicartConfigHasNoConfirmUrlOfTheVisitor(): void
     {
         $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
         $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getMinicartConfig();
 
         // The minicart is in every page, and pages are cached for everyone
-        $this->assertSame(
-            'https://shop.example.com/affirm/payment/confirm/',
-            $config['merchant']['user_confirmation_url']
-        );
+        $this->assertArrayNotHasKey('user_confirmation_url', $config['merchant']);
     }
 
-    public function testCartConfigConfirmUrlHasNoQuoteEitherBecauseTheClickBringsIt(): void
+    public function testCartConfigHasNoConfirmUrlEitherBecauseTheClickBringsIt(): void
     {
         $url = 'https://shop.example.com/affirm/payment/confirm/?quote_id=42&quote_sig=abc';
         $config = $this->buttonConfig(true, null, ['user_confirmation_url' => $url])->getCartConfig();
 
-        $this->assertSame(
-            'https://shop.example.com/affirm/payment/confirm/',
-            $config['merchant']['user_confirmation_url']
-        );
+        $this->assertArrayNotHasKey('user_confirmation_url', $config['merchant']);
     }
 
     public function testPdpConfigUsesTheConfiguredLayout(): void

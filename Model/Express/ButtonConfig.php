@@ -53,7 +53,7 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutMinicartLayout();
 
-        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
+        return $this->getCommonConfig($this->getGatewayConfig()) + [
             'minicartActive' => true,
             'layout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -73,8 +73,7 @@ class ButtonConfig
         }
         $layout = (string)$this->affirmConfig->getExpressCheckoutCartLayout();
 
-        // The shopper's own confirm URL, with their quote, comes with the click (initCheckout), not with the page
-        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
+        return $this->getCommonConfig($this->getGatewayConfig()) + [
             'cartActive' => true,
             'cartLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -96,7 +95,7 @@ class ButtonConfig
 
         $layout = (string)$this->affirmConfig->getExpressCheckoutPdpLayout();
 
-        return $this->getCommonConfig($this->withPlainConfirmUrl($this->getGatewayConfig())) + [
+        return $this->getCommonConfig($this->getGatewayConfig()) + [
             'pdpActive' => true,
             'pdpLayout' => $layout,
             'promo' => $this->hasPromo($layout)
@@ -104,7 +103,7 @@ class ButtonConfig
     }
 
     /**
-     * The gateway's config, whose confirm URL may carry the quote id and signature of the current session
+     * The gateway's config
      *
      * @return array
      */
@@ -114,8 +113,10 @@ class ButtonConfig
     }
 
     /**
-     * @param array $gateway The gateway's config, with the plain confirm URL: every button can be rendered into a
-     *                       page cached for all visitors
+     * Carries no confirm URL: every button can be rendered into a page cached for all visitors, so none may hold
+     * this visitor's quote. The confirm URL arrives with the click, in the merchant_urls of the checkout response.
+     *
+     * @param array $gateway The gateway's config
      * @return array
      */
     private function getCommonConfig(array $gateway)
@@ -127,28 +128,11 @@ class ButtonConfig
             'locale' => $gateway['locale'],
             'countryCode' => $gateway['countryCode'],
             // Standard merchant block plus the Express-only fields
-            'merchant' => array_merge($gateway['merchant'], [
+            'merchant' => array_merge(array_diff_key($gateway['merchant'], ['user_confirmation_url' => true]), [
                 'checkout_variant' => 'express',
                 'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
             ])
         ];
-    }
-
-    /**
-     * A copy of the gateway config whose confirm URL has no quote id or signature. The product page and the minicart
-     * are cached for everyone, and the cart's markup can be too, so none may carry this visitor's quote. The shopper's
-     * own URL arrives with the click.
-     *
-     * @param array $config
-     * @return array
-     */
-    private function withPlainConfirmUrl(array $config)
-    {
-        if (isset($config['merchant']['user_confirmation_url'])) {
-            $config['merchant']['user_confirmation_url'] = strtok($config['merchant']['user_confirmation_url'], '?');
-        }
-
-        return $config;
     }
 
     /**
