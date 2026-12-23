@@ -38,6 +38,8 @@ namespace Astound\Affirm\Controller\Payment;
 
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
+use Astound\Affirm\Model\CheckoutFlowType;
+use Astound\Affirm\Model\Config;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -114,6 +116,10 @@ class Confirm implements CsrfAwareActionInterface
      */
     public $cartRepository;
 
+    /**
+     * @var Config
+     */
+    public $affirmConfig;
 
     /**
      * Inject objects to the Confirm action
@@ -133,8 +139,10 @@ class Confirm implements CsrfAwareActionInterface
         RequestInterface $request,
         GuestCartRepositoryInterface $guestCartRepository,
         ConfirmUrlSignature $confirmUrlSignature,
-        CartRepositoryInterface $cartRepository
+        CartRepositoryInterface $cartRepository,
+        Config $affirmConfig
     ) {
+        $this->affirmConfig = $affirmConfig;
         $this->guestCartRepository = $guestCartRepository;
         $this->confirmUrlSignature = $confirmUrlSignature;
         $this->cartRepository = $cartRepository;
@@ -200,11 +208,16 @@ class Confirm implements CsrfAwareActionInterface
      * cart was rebuilt, or checkout was started again). The signed quote_id in the URL was made together with the
      * Affirm checkout, so when it is valid and names another active guest quote, that one wins. Anything else
      * (no URL params, a bad or expired signature, a quote no longer active) leaves the session's quote as it is.
+     * Only when Checkout Flow Type is redirect: the modal returns in the shopper's own page, and its confirm URL
+     * carries no signed quote.
      *
      * @return void
      */
     private function restoreQuoteIfSessionLost()
     {
+        if ($this->affirmConfig->getCheckoutFlowType() !== CheckoutFlowType::CHECKOUT_FLOW_REDIRECT) {
+            return;
+        }
         $sessionQuoteId = $this->quote ? $this->quote->getId() : null;
         $hasSessionQuote = $sessionQuoteId && $this->quote->getGrandTotal();
         $quoteId = $this->request->getParam('quote_id');

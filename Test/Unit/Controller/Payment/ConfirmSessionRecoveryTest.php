@@ -3,6 +3,8 @@ namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Model\Checkout;
+use Astound\Affirm\Model\CheckoutFlowType;
+use Astound\Affirm\Model\Config;
 use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\DeploymentConfig;
@@ -66,7 +68,11 @@ class ConfirmSessionRecoveryTest extends TestCase
         return $this->signature()->getParams($quoteId, $now);
     }
 
-    private function confirm(array $params, Quote $sessionQuote): Confirm
+    private function confirm(
+        array $params,
+        Quote $sessionQuote,
+        string $flowType = CheckoutFlowType::CHECKOUT_FLOW_REDIRECT
+    ): Confirm
     {
         $request = $this->createMock(Http::class);
         $request->method('getPostValue')->willReturn('checkout-token');
@@ -91,6 +97,9 @@ class ConfirmSessionRecoveryTest extends TestCase
         // The order is not placed here: the test is about which quote it would be placed from
         $this->checkout->method('place')->willThrowException(new LocalizedException(__('stop')));
 
+        $affirmConfig = $this->createMock(Config::class);
+        $affirmConfig->method('getCheckoutFlowType')->willReturn($flowType);
+
         return new Confirm(
             $this->checkout,
             $this->session,
@@ -100,7 +109,8 @@ class ConfirmSessionRecoveryTest extends TestCase
             $request,
             $guestCartRepository,
             $signature,
-            $this->cartRepository
+            $this->cartRepository,
+            $affirmConfig
         );
     }
 
@@ -224,6 +234,15 @@ class ConfirmSessionRecoveryTest extends TestCase
             ['express_cart_id' => str_repeat('a', 32)] + $this->signed(42),
             $this->quote(null)
         );
+        $this->cartRepository->expects($this->never())->method('getActive');
+
+        $this->session->expects($this->never())->method('replaceQuote');
+        $confirm->execute();
+    }
+
+    public function testTheModalDoesNotRecoverTheQuoteFromTheUrl(): void
+    {
+        $confirm = $this->confirm($this->signed(42), $this->quote(null), CheckoutFlowType::CHECKOUT_FLOW_MODAL);
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
