@@ -25,7 +25,7 @@ use Astound\Affirm\Gateway\Helper\Request\Action;
 use Astound\Affirm\Gateway\Helper\Util;
 use Magento\Payment\Gateway\Http\ConverterInterface;
 use Laminas\Http\Client;
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Module\ResourceInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 
@@ -44,7 +44,7 @@ class ClientService implements ClientInterface
     /**
      * Affirm logging instance
      *
-     * @var LoggerInterface
+     * @var AffirmLoggerInterface
      */
     public $affirmLogger;
 
@@ -86,14 +86,14 @@ class ClientService implements ClientInterface
     /**
      * Constructor
      *
-     * @param LoggerInterface $affirmLogger
+     * @param AffirmLoggerInterface $affirmLogger
      * @param ConverterInterface $converter,
      * @param Client $httpClientFactory
      * @param Action $action
      * @param ResourceInterface $moduleResource
      */
     public function __construct(
-        LoggerInterface $affirmLogger,
+        AffirmLoggerInterface $affirmLogger,
         ConverterInterface $converter,
         Client $httpClientFactory,
         Action $action,

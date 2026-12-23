@@ -331,7 +331,7 @@
     </type>
     <!-- One logging interface for the whole module. Where a record goes is set in the admin (Logging) and is decided
          by the destinations below; add one by adding a handler wrapped in ConfiguredHandler to the handlers. -->
-    <preference for="Astound\Affirm\Api\LoggerInterface" type="Astound\Affirm\Logger\Logger" />
+    <preference for="Astound\Affirm\Api\AffirmLoggerInterface" type="Astound\Affirm\Logger\Logger" />
     <type name="Astound\Affirm\Logger\Logger">
         <arguments>
             <argument name="name" xsi:type="string">AffirmDebugLogger</argument>

@@ -2,7 +2,7 @@
 
 namespace Astound\Affirm\ViewModel\Express;
 
-use Astound\Affirm\Api\LoggerInterface;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\Express\ButtonConfig;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
@@ -16,14 +16,14 @@ class CartButton implements ArgumentInterface
     /** @var ButtonConfig */
     private $buttonConfig;
 
-    /** @var LoggerInterface */
+    /** @var AffirmLoggerInterface */
     private $logger;
 
     /**
      * @param ButtonConfig $buttonConfig
-     * @param LoggerInterface $logger
+     * @param AffirmLoggerInterface $logger
      */
-    public function __construct(ButtonConfig $buttonConfig, LoggerInterface $logger)
+    public function __construct(ButtonConfig $buttonConfig, AffirmLoggerInterface $logger)
     {
         $this->buttonConfig = $buttonConfig;
         $this->logger = $logger;
