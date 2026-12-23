@@ -144,39 +144,9 @@ class ConfirmSessionRecoveryTest extends TestCase
         $confirm->execute();
     }
 
-    public function testTheSignedQuoteWinsOverADifferentSessionQuote(): void
-    {
-        $guestQuote = $this->quote(42, 100.0);
-        $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0));
-        $this->cartRepository->expects($this->once())->method('getActive')->with(42)->willReturn($guestQuote);
-
-        $this->session->expects($this->once())->method('replaceQuote')->with($guestQuote);
-        $confirm->execute();
-
-        $this->assertSame($guestQuote, $this->checkout->quote);
-    }
-
-    public function testADifferentSessionQuoteStaysWhenTheSignedQuoteIsNotActive(): void
+    public function testASessionQuoteIsNotReplacedByADifferentQuoteOfTheUrl(): void
     {
         $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0));
-        $this->cartRepository->method('getActive')->willThrowException(new NoSuchEntityException());
-
-        $this->session->expects($this->never())->method('replaceQuote');
-        $confirm->execute();
-    }
-
-    public function testADifferentSessionQuoteStaysWhenTheSignatureIsWrong(): void
-    {
-        $confirm = $this->confirm(['quote_id' => '42', 'quote_sig' => 'forged'], $this->quote(50, 55.0));
-        $this->cartRepository->expects($this->never())->method('getActive');
-
-        $this->session->expects($this->never())->method('replaceQuote');
-        $confirm->execute();
-    }
-
-    public function testALoggedInShoppersCartIsNotReplacedFromTheUrl(): void
-    {
-        $confirm = $this->confirm($this->signed(42), $this->quote(50, 55.0, 9));
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
@@ -251,7 +221,7 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     public function testAnArrayQuoteIdIsIgnoredNotAnError(): void
     {
-        $confirm = $this->confirm(['quote_id' => ['1']], $this->quote(7, 55.0));
+        $confirm = $this->confirm(['quote_id' => ['1']], $this->quote(null));
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');

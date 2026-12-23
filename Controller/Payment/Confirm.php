@@ -203,13 +203,11 @@ class Confirm implements CsrfAwareActionInterface
     }
 
     /**
-     * Use the quote the confirm URL was made for. Affirm's cross-site POST may arrive without the session cookie, so
-     * the session has no quote; and a session can also hold another quote than the one Affirm's token is for (the
-     * cart was rebuilt, or checkout was started again). The signed quote_id in the URL was made together with the
-     * Affirm checkout, so when it is valid and names another active guest quote, that one wins. Anything else
-     * (no URL params, a bad or expired signature, a quote no longer active) leaves the session's quote as it is.
-     * Only when Checkout Flow Type is redirect: the modal returns in the shopper's own page, and its confirm URL
-     * carries no signed quote.
+     * Use the quote the confirm URL was made for, when the session has none. Affirm's cross-site POST may arrive
+     * without the session cookie, so the session starts empty. A session that already has a quote is left as it is:
+     * the URL is never used to replace it. The signed quote_id is trusted only with a valid, unexpired signature and
+     * only for an active guest quote. Only when Checkout Flow Type is redirect: the modal returns in the shopper's
+     * own page, and its confirm URL carries no signed quote.
      *
      * @return void
      */
@@ -218,19 +216,13 @@ class Confirm implements CsrfAwareActionInterface
         if ($this->affirmConfig->getCheckoutFlowType() !== CheckoutFlowType::CHECKOUT_FLOW_REDIRECT) {
             return;
         }
-        $sessionQuoteId = $this->quote ? $this->quote->getId() : null;
-        $hasSessionQuote = $sessionQuoteId && $this->quote->getGrandTotal();
+        if ($this->quote && $this->quote->getId() && $this->quote->getGrandTotal()) {
+            return;
+        }
         $quoteId = $this->request->getParam('quote_id');
         if (!is_scalar($quoteId)) {
             // ?quote_id[]=1 is not a quote id
             $quoteId = null;
-        }
-        if ($hasSessionQuote && (!$quoteId || (string)$quoteId === (string)$sessionQuoteId)) {
-            return;
-        }
-        // A logged in shopper's own cart is not replaced from a URL
-        if ($hasSessionQuote && $this->quote->getCustomerId()) {
-            return;
         }
         if (!$this->confirmUrlSignature->isValid(
             $quoteId,
