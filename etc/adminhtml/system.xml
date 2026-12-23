@@ -299,6 +299,26 @@
                         <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     </field>
                 </group>
+                <group id="logging" translate="label comment" sortOrder="130" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Logging</label>
+                    <comment>Where Affirm log records go. Each destination stores records at or above its level; Off stops it. The admin database level can also be changed above the Affirm Error Logs grid (System &gt; Tools).</comment>
+                    <field id="log_level_file" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                        <label>Log file (var/log/affirm.log)</label>
+                        <config_path>payment/affirm_gateway/log_level_file</config_path>
+                        <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
+                    </field>
+                    <field id="error_log_level" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                        <label>Admin database (Affirm Error Logs)</label>
+                        <config_path>payment/affirm_gateway/error_log_level</config_path>
+                        <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
+                    </field>
+                    <field id="log_level_tracker" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                        <label>Affirm error reporting</label>
+                        <comment>Sends declined and failed payment requests to Affirm for monitoring.</comment>
+                        <config_path>payment/affirm_gateway/log_level_tracker</config_path>
+                        <source_model>Astound\Affirm\Model\Adminhtml\Source\LogLevel</source_model>
+                    </field>
+                </group>
             </group>
         </section>
         <section id="affirm" translate="label" type="text" sortOrder="1200" showInDefault="1" showInWebsite="1" showInStore="0">

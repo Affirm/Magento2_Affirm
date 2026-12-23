@@ -6,7 +6,7 @@ namespace Astound\Affirm\Model\Adminhtml\Source;
 use Magento\Framework\Data\OptionSourceInterface;
 
 /**
- * Levels for the Affirm error log setting; the values are Monolog level numbers
+ * Levels for the Affirm logging settings; the values are Monolog level numbers
  */
 class LogLevel implements OptionSourceInterface
 {
@@ -16,12 +16,12 @@ class LogLevel implements OptionSourceInterface
     public function toOptionArray()
     {
         return [
-            ['value' => 100, 'label' => __('Debug (everything)')],
+            ['value' => 100, 'label' => __('Debug')],
             ['value' => 200, 'label' => __('Info')],
-            ['value' => 300, 'label' => __('Warning (default)')],
+            ['value' => 300, 'label' => __('Warning')],
             ['value' => 400, 'label' => __('Error')],
             ['value' => 500, 'label' => __('Critical')],
-            ['value' => 0, 'label' => __('Off (store nothing)')],
+            ['value' => 0, 'label' => __('Off')],
         ];
     }
 }

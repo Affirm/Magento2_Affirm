@@ -25,7 +25,7 @@ use Magento\Checkout\Model\Session;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Astound\Affirm\Model\Config as Config;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\LoggerInterface;
 use Magento\Framework\Math\Random;
 use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Framework\UrlInterface;
@@ -113,7 +113,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
     /**
      * Affirm logging instance
      *
-     * @var \Astound\Affirm\Logger\Logger
+     * @var LoggerInterface
      */
     public $logger;
 
@@ -151,7 +151,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
      * @param ObjectManagerInterface                     $objectManager
      * @param FinancingProgram $helper
      * @param Config                                     $affirmConfig
-     * @param Logger                                     $logger
+     * @param LoggerInterface                                     $logger
      * @param Region                                     $region
      * @param ImageHelper                                $imageHelper
      * @param UrlInterface                               $urlBuilder
@@ -165,7 +165,7 @@ class AffirmCheckoutManager implements AffirmCheckoutManagerInterface
         ObjectManagerInterface $objectManager,
         FinancingProgram $helper,
         Config $affirmConfig,
-        Logger $logger,
+        LoggerInterface $logger,
         Region $region,
         ImageHelper $imageHelper,
         UrlInterface $urlBuilder,
