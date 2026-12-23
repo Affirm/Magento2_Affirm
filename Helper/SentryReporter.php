@@ -16,6 +16,8 @@ class SentryReporter implements ArgumentInterface
 {
     const CONFIG_DSN = 'payment/affirm_gateway/sentry_dsn';
     const CONFIG_MODE = 'payment/affirm_gateway/mode';
+    // The Sentry destination's lowest level (Logging in the admin); 0 is off
+    const CONFIG_LEVEL = 'payment/affirm_gateway/log_level_sentry';
 
     /**
      * @var ScopeConfigInterface
@@ -83,8 +85,10 @@ class SentryReporter implements ArgumentInterface
     {
         try {
             $dsn = (string)$this->scopeConfig->getValue(self::CONFIG_DSN, ScopeInterface::SCOPE_STORE);
+            // Turned off in the admin, for the storefront as well as the server
+            $level = $this->scopeConfig->getValue(self::CONFIG_LEVEL);
 
-            return $dsn === '' ? [] : [
+            return $dsn === '' || (is_scalar($level) && (string)$level === '0') ? [] : [
                 'dsn' => $dsn,
                 'environment' => $this->getEnvironment(),
                 'release' => $this->getRelease(),

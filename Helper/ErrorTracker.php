@@ -73,30 +73,22 @@ class ErrorTracker
     public $moduleResource;
 
     /**
-     * @var SentryReporter
-     */
-    private $sentryReporter;
-
-    /**
      * Constructor
      * @param ResourceInterface $moduleResource
      * @param AsyncClientInterface $httpClient
      * @param ConfigAffirm $configAffirm
      * @param ProductMetadataInterface $productMetadata
-     * @param SentryReporter $sentryReporter
      */
     public function __construct(
         ResourceInterface $moduleResource,
         AsyncClientInterface $httpClient,
         ConfigAffirm $configAffirm,
-        ProductMetadataInterface $productMetadata,
-        SentryReporter $sentryReporter
+        ProductMetadataInterface $productMetadata
     ) {
         $this->moduleResource = $moduleResource;
         $this->httpClient = \Magento\Framework\App\ObjectManager::getInstance()->get(AsyncClientInterface::class);
         $this->affirmConfig = $configAffirm;
         $this->productMetadata = $productMetadata;
-        $this->sentryReporter = $sentryReporter;
     }
 
     /**
@@ -118,11 +110,6 @@ class ErrorTracker
         bool $is_telesales=false
     )
     {
-        // Declines carry no exception and are expected, so only failures go to Sentry
-        if ($exception) {
-            $this->sentryReporter->captureException($exception, $transaction_step);
-        }
-
         // Form the object
         $extension_data = (object)[
             'platform'=>'magento',

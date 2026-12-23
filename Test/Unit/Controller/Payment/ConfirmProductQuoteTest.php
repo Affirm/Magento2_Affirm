@@ -3,7 +3,6 @@ namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Api\AffirmLoggerInterface;
-use Astound\Affirm\Helper\SentryReporter;
 use Astound\Affirm\Model\Checkout;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\Request\Http;
@@ -76,8 +75,7 @@ class ConfirmProductQuoteTest extends TestCase
             $this->createMock(\Astound\Affirm\Model\Payment\ConfirmUrlSignature::class),
             $this->createMock(\Magento\Quote\Api\CartRepositoryInterface::class),
             $this->createMock(\Astound\Affirm\Model\Config::class),
-            $this->createMock(AffirmLoggerInterface::class),
-            $this->createMock(SentryReporter::class)
+            $this->createMock(AffirmLoggerInterface::class)
         );
     }
 
