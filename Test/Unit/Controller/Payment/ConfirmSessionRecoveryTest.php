@@ -248,4 +248,13 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->session->expects($this->never())->method('replaceQuote');
         $confirm->execute();
     }
+
+    public function testAnArrayQuoteIdIsIgnoredNotAnError(): void
+    {
+        $confirm = $this->confirm(['quote_id' => ['1']], $this->quote(7, 55.0));
+        $this->cartRepository->expects($this->never())->method('getActive');
+
+        $this->session->expects($this->never())->method('replaceQuote');
+        $confirm->execute();
+    }
 }

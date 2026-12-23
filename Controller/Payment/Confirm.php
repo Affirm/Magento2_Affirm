@@ -221,6 +221,10 @@ class Confirm implements CsrfAwareActionInterface
         $sessionQuoteId = $this->quote ? $this->quote->getId() : null;
         $hasSessionQuote = $sessionQuoteId && $this->quote->getGrandTotal();
         $quoteId = $this->request->getParam('quote_id');
+        if (!is_scalar($quoteId)) {
+            // ?quote_id[]=1 is not a quote id
+            $quoteId = null;
+        }
         if ($hasSessionQuote && (!$quoteId || (string)$quoteId === (string)$sessionQuoteId)) {
             return;
         }
