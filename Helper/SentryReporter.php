@@ -1,6 +1,8 @@
 <?php
 namespace Astound\Affirm\Helper;
 
+use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Credential;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Module\ResourceInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
@@ -95,13 +97,17 @@ class SentryReporter implements ArgumentInterface
     }
 
     /**
+     * Test modes report under their own name, so their errors stay apart from those of real transactions
+     *
      * @return string
      */
     private function getEnvironment()
     {
-        $mode = $this->scopeConfig->getValue(self::CONFIG_MODE, ScopeInterface::SCOPE_STORE);
+        $environment = Config::resolveEnvironment(
+            $this->scopeConfig->getValue(self::CONFIG_MODE, ScopeInterface::SCOPE_STORE)
+        );
 
-        return $mode === 'sandbox' ? 'sandbox' : 'live';
+        return $environment === Credential::ACCOUNT_MODE_PRODUCTION ? 'live' : $environment;
     }
 
     /**
