@@ -51,6 +51,7 @@
             <values>
                 <value id="affirm_connect" type="host">*.affirm.com</value>
                 <value id="affirm_connect_ca" type="host">*.affirm.ca</value>
+                <value id="affirm_sentry" type="host">o4506950416203776.ingest.us.sentry.io</value>
             </values>
         </policy>
         <policy id="img-src">

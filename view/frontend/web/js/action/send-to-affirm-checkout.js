@@ -33,6 +33,7 @@
  */
 /*jshint jquery:true*/
 define([
+    'Astound_Affirm/js/model/error-reporter',
     "jquery",
     "mage/translate",
     "Astound_Affirm/js/model/aslowas",
@@ -42,7 +43,7 @@ define([
     'Magento_Customer/js/model/customer',
     "Astound_Affirm/js/model/affirm",
     'Magento_Ui/js/model/messageList'
-], function ($, $t, loadScript, fullScreenLoader, quote, url, customer, affirmCheckout, Messages) {
+], function (errorReporter, $, $t, loadScript, fullScreenLoader, quote, url, customer, affirmCheckout, Messages) {
 
     var options = {
         public_api_key: window.checkoutConfig.payment['affirm_gateway'].apiKeyPublic,
@@ -107,6 +108,7 @@ define([
             affirm.checkout(checkoutObj);
             affirm.checkout.post();
         } catch (err) {
+            errorReporter.captureException('open_checkout', err);
             Messages.addErrorMessage({
                 'message': $t('We have a problem with your Affirm script loading, please verify your API URL!')}
             );

@@ -22,6 +22,14 @@
         <css src="Astound_Affirm::affirm-promo.css"/>
     </head>
     <body>
+        <referenceContainer name="before.body.end">
+            <block class="Magento\Framework\View\Element\Template" name="affirm.sentry.init"
+                   template="Astound_Affirm::sentry/init.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Astound\Affirm\Helper\SentryReporter</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
         <referenceBlock name="minicart">
             <arguments>
                 <argument name="jsLayout" xsi:type="array">
