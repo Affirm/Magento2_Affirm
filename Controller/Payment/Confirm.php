@@ -40,7 +40,7 @@ use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config;
-use Astound\Affirm\Helper\SentryReporter;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -110,11 +110,10 @@ class Confirm implements CsrfAwareActionInterface
      */
     private $affirmConfig;
 
-
     /**
-     * @var SentryReporter
+     * @var AffirmLoggerInterface
      */
-    private $sentryReporter;
+    private $logger;
 
     /**
      * Inject objects to the Confirm action
@@ -126,7 +125,7 @@ class Confirm implements CsrfAwareActionInterface
      * @param RequestInterface          $request
      * @param GuestCartRepositoryInterface $guestCartRepository
      * @param Config                    $affirmConfig
-     * @param SentryReporter            $sentryReporter
+     * @param AffirmLoggerInterface     $logger
      */
     public function __construct(
         Checkout                $checkout,
@@ -137,10 +136,10 @@ class Confirm implements CsrfAwareActionInterface
         RequestInterface $request,
         GuestCartRepositoryInterface $guestCartRepository,
         Config $affirmConfig,
-        SentryReporter $sentryReporter
+        AffirmLoggerInterface $logger
     ) {
         $this->affirmConfig = $affirmConfig;
-        $this->sentryReporter = $sentryReporter;
+        $this->logger = $logger;
         $this->guestCartRepository = $guestCartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
@@ -270,7 +269,11 @@ class Confirm implements CsrfAwareActionInterface
                 );
                 return $resultRedirect->setPath('checkout/cart');
             } catch (\Exception $e) {
-                $this->sentryReporter->captureException($e, 'confirm');
+                // Reaches Sentry, if enabled under Logging, through its destination
+                $this->logger->error(
+                    'Affirm order confirmation failed: ' . $e->getMessage(),
+                    ['exception' => $e, 'transaction_step' => 'confirm']
+                );
                 $this->messageManager->addExceptionMessage(
                     $e,
                     __('We can\'t place the order.')
