@@ -5,6 +5,7 @@
  * window.checkout.affirmExpress (minicart).
  */
 define([
+    'Astound_Affirm/js/model/error-reporter',
     'uiComponent',
     'jquery',
     'mage/url',
@@ -17,7 +18,7 @@ define([
     'jquery/validate',
     // Adds $.mage.cookies, which has the form key the product page call sends; no argument, so it goes last
     'mage/cookies'
-], function (Component, $, url, storage, $t, customerData, affirmSdk, expressCartItem) {
+], function (errorReporter, Component, $, url, storage, $t, customerData, affirmSdk, expressCartItem) {
     'use strict';
 
     // Prefix of what the button writes to the browser console, so it can be told from the page's other messages
@@ -267,6 +268,7 @@ define([
             try {
                 request = this.initCheckout();
             } catch (e) {
+                errorReporter.captureException('express_prepare', e);
                 // Reading the form can fail before any request is sent, and nothing else would stop the spinner
                 console.error(LOG_PREFIX, 'the checkout could not be prepared', e);
                 this.showError();
@@ -286,10 +288,12 @@ define([
                     result = typeof response === 'string' ? JSON.parse(response) : response;
                     self.openAffirm(result);
                 } catch (e) {
+                    errorReporter.captureException('express_open', e);
                     console.error(LOG_PREFIX, 'the response cannot be used to open Affirm', e, response);
                     self.showError();
                 }
             }).fail(function (jqXHR) {
+                errorReporter.captureRequestFailure('express_init', jqXHR);
                 console.error(
                     LOG_PREFIX,
                     'the request to start the checkout failed',

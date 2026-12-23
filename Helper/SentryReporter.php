@@ -3,6 +3,7 @@ namespace Astound\Affirm\Helper;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Module\ResourceInterface;
+use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Store\Model\ScopeInterface;
 
 /**
@@ -11,7 +12,7 @@ use Magento\Store\Model\ScopeInterface;
  * The module runs inside a merchant's application, so it uses a private Sentry client: no global
  * error handlers, no request data, and nothing from a Sentry setup the merchant may have of their own.
  */
-class SentryReporter
+class SentryReporter implements ArgumentInterface
 {
     const CONFIG_DSN = 'payment/affirm_gateway/sentry_dsn';
     const CONFIG_MODE = 'payment/affirm_gateway/mode';
@@ -56,13 +57,11 @@ class SentryReporter
             if ($dsn === '') {
                 return;
             }
-            $mode = $this->scopeConfig->getValue(self::CONFIG_MODE, ScopeInterface::SCOPE_STORE);
-
             \Sentry\ClientBuilder::create([
                 'dsn' => $dsn,
                 'default_integrations' => false,
-                'environment' => $mode === 'sandbox' ? 'sandbox' : 'live',
-                'release' => 'affirm-magento2@' . $this->moduleResource->getDbVersion('Astound_Affirm'),
+                'environment' => $this->getEnvironment(),
+                'release' => $this->getRelease(),
                 'server_name' => '',
                 'http_connect_timeout' => 1,
                 'http_timeout' => 2,
@@ -73,6 +72,44 @@ class SentryReporter
         } catch (\Throwable $e) {
             // Best-effort telemetry; a failed report should not mask the original error.
         }
+    }
+
+    /**
+     * Settings for the storefront reporter. Empty when they cannot be read, so the page still renders.
+     *
+     * @return array
+     */
+    public function getBrowserConfig()
+    {
+        try {
+            $dsn = (string)$this->scopeConfig->getValue(self::CONFIG_DSN, ScopeInterface::SCOPE_STORE);
+
+            return $dsn === '' ? [] : [
+                'dsn' => $dsn,
+                'environment' => $this->getEnvironment(),
+                'release' => $this->getRelease(),
+            ];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * @return string
+     */
+    private function getEnvironment()
+    {
+        $mode = $this->scopeConfig->getValue(self::CONFIG_MODE, ScopeInterface::SCOPE_STORE);
+
+        return $mode === 'sandbox' ? 'sandbox' : 'live';
+    }
+
+    /**
+     * @return string
+     */
+    private function getRelease()
+    {
+        return 'affirm-magento2@' . $this->moduleResource->getDbVersion('Astound_Affirm');
     }
 
     /**
