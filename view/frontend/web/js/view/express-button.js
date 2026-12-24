@@ -26,6 +26,12 @@ define([
     // The promo refresh is page-wide, so the minicart and cart buttons together subscribe to cart changes once
     var promoSubscribed = false;
 
+    // Set in sessionStorage as the shopper is sent to Affirm, so only a page restored after that is reloaded
+    var REDIRECT_FLAG = 'affirmExpressRedirected';
+
+    // The page-wide pageshow listener is added once, however many buttons the page has
+    var pageshowEventListenerAdded = false;
+
     return Component.extend({
         defaults: {
             template: 'Astound_Affirm/minicart/express-button',
@@ -67,6 +73,43 @@ define([
             }
 
             return this;
+        },
+
+        /**
+         * Affirm opens as a full page redirect, so the browser's Back button can bring the page back from its
+         * back/forward cache exactly as it was left: the loading mask on, the Affirm SDK holding the finished
+         * checkout, and the button doing nothing when pressed again. A page restored after the shopper was sent to
+         * Affirm is reloaded so the button starts clean; any other restored page is left as it is.
+         *
+         * Called as the shopper is sent to Affirm, so a page that cannot do that never listens.
+         */
+        bindPageRestore: function () {
+            try {
+                window.sessionStorage.setItem(REDIRECT_FLAG, '1');
+            } catch (e) {
+                // Storage can be blocked; the page is then left as the browser restored it
+                return;
+            }
+            if (pageshowEventListenerAdded) {
+                return;
+            }
+            pageshowEventListenerAdded = true;
+            window.addEventListener('pageshow', function (event) {
+                var sentToAffirm = false;
+
+                if (!event.persisted) {
+                    return;
+                }
+                try {
+                    sentToAffirm = window.sessionStorage.getItem(REDIRECT_FLAG) === '1';
+                    window.sessionStorage.removeItem(REDIRECT_FLAG);
+                } catch (e) {
+                    return;
+                }
+                if (sentToAffirm) {
+                    window.location.reload();
+                }
+            });
         },
 
         /**
@@ -289,6 +332,7 @@ define([
             if (result.financing_program) {
                 checkout.financing_program = result.financing_program;
             }
+            this.bindPageRestore();
             window.affirm.checkout(checkout);
             window.affirm.checkout.post();
         },
