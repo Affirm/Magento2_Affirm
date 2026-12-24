@@ -2,7 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config;
@@ -36,7 +36,7 @@ class ConfirmSessionRecoveryTest extends TestCase
     /** @var CartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $cartRepository;
 
-    /** @var Logger|\PHPUnit\Framework\MockObject\MockObject */
+    /** @var AffirmLoggerInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $logger;
 
     /**
@@ -101,7 +101,7 @@ class ConfirmSessionRecoveryTest extends TestCase
         // The order is not placed here: the test is about which quote it would be placed from
         $this->checkout->method('place')->willThrowException(new LocalizedException(__('stop')));
 
-        $this->logger = $this->createMock(Logger::class);
+        $this->logger = $this->createMock(AffirmLoggerInterface::class);
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('getCheckoutFlowType')->willReturn($flowType);
 

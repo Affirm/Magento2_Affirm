@@ -23,10 +23,9 @@ use Magento\Payment\Gateway\Http\ClientException;
 use Magento\Payment\Gateway\Http\TransferInterface;
 use Astound\Affirm\Gateway\Helper\Request\Action;
 use Astound\Affirm\Gateway\Helper\Util;
-use Magento\Payment\Model\Method\Logger;
 use Magento\Payment\Gateway\Http\ConverterInterface;
 use Laminas\Http\Client;
-use Astound\Affirm\Logger\Logger as AffirmLogger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Module\ResourceInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 
@@ -43,16 +42,9 @@ class ClientService implements ClientInterface
     /**#@-*/
 
     /**
-     * Logger
-     *
-     * @var Logger
-     */
-    public $logger;
-
-    /**
      * Affirm logging instance
      *
-     * @var AffirmLogger
+     * @var AffirmLoggerInterface
      */
     public $affirmLogger;
 
@@ -85,13 +77,6 @@ class ClientService implements ClientInterface
     public $util;
 
     /**
-     * Error Tracker
-     *
-     * @var ErrorTracker
-     */
-    public $errorTracker;
-
-    /**
      * Result interface
      *
      * @var \Magento\Framework\Module\ResourceInterface
@@ -101,31 +86,26 @@ class ClientService implements ClientInterface
     /**
      * Constructor
      *
-     * @param Logger $logger
+     * @param AffirmLoggerInterface $affirmLogger
      * @param ConverterInterface $converter,
      * @param Client $httpClientFactory
      * @param Action $action
      * @param ResourceInterface $moduleResource
-     * @param ErrorTracker $errorTracker
      */
     public function __construct(
-        Logger $logger,
-        AffirmLogger $affirmLogger,
+        AffirmLoggerInterface $affirmLogger,
         ConverterInterface $converter,
         Client $httpClientFactory,
         Action $action,
         Util $util,
-        ResourceInterface $moduleResource,
-        ErrorTracker $errorTracker
+        ResourceInterface $moduleResource
     ) {
-        $this->logger = $logger;
         $this->affirmLogger = $affirmLogger;
         $this->converter = $converter;
         $this->httpClientFactory = $httpClientFactory;
         $this->action = $action;
         $this->util = $util;
         $this->moduleResource = $moduleResource;
-        $this->errorTracker = $errorTracker;
     }
 
     /**
@@ -162,7 +142,6 @@ class ClientService implements ClientInterface
             $response = $this->converter->convert($rawResponse);
         } catch (\Exception $e) {
             $log['error'] = $e->getMessage();
-            $this->logger->debug($log);
             
             // Get transaction step
             if (strpos($transferObject->getUri(), $this->action::API_CHECKOUT_PATH) !== false) {
@@ -172,17 +151,23 @@ class ClientService implements ClientInterface
                 $transaction_step = $last_section ? $last_section : 'auth';
             }
 
-            $this->errorTracker->logErrorToAffirm(
-                transaction_step: $transaction_step,
-                error_type: ErrorTracker::INTERNAL_SERVER_ERROR,
-                exception: $e
+            $this->affirmLogger->error(
+                'Affirm API request failed: ' . $e->getMessage(),
+                [
+                    'uri' => $requestUri,
+                    'method' => $transferObject->getMethod(),
+                    'exception' => $e,
+                    'affirm_report' => [
+                        'transaction_step' => $transaction_step,
+                        'error_type' => ErrorTracker::INTERNAL_SERVER_ERROR
+                    ]
+                ]
             );
 
             throw new ClientException(__($e->getMessage()));
         } finally {
             $log['uri'] = $requestUri;
             $log['response'] = $response;
-            $this->logger->debug($log);
             $this->affirmLogger->debug('Astound\Affirm\Gateway\Http\Client\ClientService::placeRequest', $log);
         }
 

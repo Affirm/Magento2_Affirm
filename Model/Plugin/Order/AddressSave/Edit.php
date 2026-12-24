@@ -25,7 +25,7 @@ use Laminas\Http\Client;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\ScopeInterface;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 
 /**
  * Class Edit
@@ -74,7 +74,7 @@ class Edit
     /**
      * Affirm logging instance
      *
-     * @var \Astound\Affirm\Logger\Logger
+     * @var AffirmLoggerInterface
      */
     public $logger;
 
@@ -83,7 +83,7 @@ class Edit
         Client $httpClientFactory,
         ScopeConfigInterface $scopeConfig,
         StoreManagerInterface $storeManager,
-        Logger $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->_collectionFactory = $collectionFactory;
         $this->httpClientFactory = $httpClientFactory;
@@ -150,6 +150,7 @@ class Edit
                 $log['response'] = json_decode($responseBody, true);
             } catch (\Exception $e) {
                 $log['error'] = $e->getMessage();
+                $this->logger->error('Affirm address update failed: ' . $e->getMessage(), ['source' => __METHOD__]);
             } finally {
                 $this->logger->debug('Astound\Affirm\Model\Plugin\Order\AddressSave\Edit::afterExecute', $log);
             }

@@ -19,6 +19,7 @@
 namespace Astound\Affirm\Gateway\Validator\Client;
 
 use Magento\Payment\Gateway\Helper\SubjectReader;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 use Astound\Affirm\Gateway\Helper\Util;
 use Magento\Payment\Gateway\Validator\ResultInterface;
@@ -36,20 +37,13 @@ class PaymentActionsValidatorVoid extends PaymentActionsValidator
     /**#@-*/
 
     
-    /**
-     * Product collection factory
-     *
-     * @var \Astound\Affirm\Helper\ErrorTracker
-     */
-    public $errorTracker;
-
     public function __construct(
         ResultInterfaceFactory $resultFactory,
-        ErrorTracker $errorTracker,
+        AffirmLoggerInterface $logger,
         Util $util
     )
     {
-        parent::__construct($resultFactory, $errorTracker, $util);
+        parent::__construct($resultFactory, $logger, $util);
     }
     
     /**
@@ -65,11 +59,12 @@ class PaymentActionsValidatorVoid extends PaymentActionsValidator
 
         if (!$validationResult) {
             $errorMessages = [__('Transaction has been declined, please, try again later.')];
-            $this->errorTracker->logErrorToAffirm(
-                transaction_step: self::RESPONSE_TYPE_VOID,
-                error_type: ErrorTracker::TRANSACTION_DECLINED,
-                error_message: $errorMessages[0]->render()
-            );
+            $this->logger->error($errorMessages[0]->render(), [
+                'affirm_report' => [
+                    'transaction_step' => self::RESPONSE_TYPE_VOID,
+                    'error_type' => ErrorTracker::TRANSACTION_DECLINED
+                ]
+            ]);
         }
 
         return $this->createResult($validationResult, $errorMessages);
