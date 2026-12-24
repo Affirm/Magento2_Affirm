@@ -39,6 +39,7 @@ namespace Astound\Affirm\Controller\Payment;
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
@@ -122,6 +123,11 @@ class Confirm implements CsrfAwareActionInterface
     public $affirmConfig;
 
     /**
+     * @var Logger
+     */
+    private $logger;
+
+    /**
      * Inject objects to the Confirm action
      *
      * @param Session                   $checkoutSession
@@ -140,9 +146,11 @@ class Confirm implements CsrfAwareActionInterface
         GuestCartRepositoryInterface $guestCartRepository,
         ConfirmUrlSignature $confirmUrlSignature,
         CartRepositoryInterface $cartRepository,
-        Config $affirmConfig
+        Config $affirmConfig,
+        Logger $logger
     ) {
         $this->affirmConfig = $affirmConfig;
+        $this->logger = $logger;
         $this->guestCartRepository = $guestCartRepository;
         $this->confirmUrlSignature = $confirmUrlSignature;
         $this->cartRepository = $cartRepository;
@@ -221,25 +229,42 @@ class Confirm implements CsrfAwareActionInterface
         }
         $quoteId = $this->request->getParam('quote_id');
         if (!is_scalar($quoteId)) {
-            // ?quote_id[]=1 is not a quote id
+            // No quote_id at all, or ?quote_id[]=1: not a quote id
+            $this->logger->warning(
+                $quoteId === null
+                    ? 'Affirm confirm: session has no quote and the URL carries no quote_id'
+                    : 'Affirm confirm: session has no quote and quote_id is not a scalar, not recovering'
+            );
             return;
         }
+        // Never log the signature itself, only the quote id it was claimed for (cut short: it comes from the URL)
+        $logContext = ['quote_id' => substr((string)$quoteId, 0, 20)];
         if (!$this->confirmUrlSignature->isValid(
             $quoteId,
             $this->request->getParam('quote_exp'),
             $this->request->getParam('quote_sig')
         )) {
+            $this->logger->warning(
+                'Affirm confirm: session has no quote and the signature of the URL is invalid or expired',
+                $logContext
+            );
             return;
         }
         try {
             $quote = $this->cartRepository->getActive((int)$quoteId);
         } catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+            $this->logger->warning('Affirm confirm: the signed quote is not found or no longer active', $logContext);
             return;
         }
         // Only recover guest quotes; customer quotes still require their own session.
         if ($quote->getCustomerId()) {
+            $this->logger->warning(
+                'Affirm confirm: the signed quote belongs to a customer, not recovering',
+                $logContext
+            );
             return;
         }
+        $this->logger->info('Affirm confirm: session had no quote, recovered it from the signed URL', $logContext);
         $this->checkoutSession->replaceQuote($quote);
         $this->quote = $quote;
         $this->checkout->quote = $quote;

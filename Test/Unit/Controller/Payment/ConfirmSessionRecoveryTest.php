@@ -2,6 +2,7 @@
 namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
+use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config;
@@ -34,6 +35,9 @@ class ConfirmSessionRecoveryTest extends TestCase
 
     /** @var CartRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $cartRepository;
+
+    /** @var Logger|\PHPUnit\Framework\MockObject\MockObject */
+    private $logger;
 
     /**
      * A quote that keeps its real getData()/setData(), so magic accessors like getGrandTotal() work
@@ -97,6 +101,7 @@ class ConfirmSessionRecoveryTest extends TestCase
         // The order is not placed here: the test is about which quote it would be placed from
         $this->checkout->method('place')->willThrowException(new LocalizedException(__('stop')));
 
+        $this->logger = $this->createMock(Logger::class);
         $affirmConfig = $this->createMock(Config::class);
         $affirmConfig->method('getCheckoutFlowType')->willReturn($flowType);
 
@@ -110,7 +115,8 @@ class ConfirmSessionRecoveryTest extends TestCase
             $guestCartRepository,
             $signature,
             $this->cartRepository,
-            $affirmConfig
+            $affirmConfig,
+            $this->logger
         );
     }
 
@@ -121,6 +127,8 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->expects($this->once())->method('getActive')->with(42)->willReturn($guestQuote);
 
         $this->session->expects($this->once())->method('replaceQuote')->with($guestQuote);
+        $this->logger->expects($this->once())->method('info')
+            ->with($this->stringContains('recovered it from the signed URL'), ['quote_id' => '42']);
         $confirm->execute();
 
         $this->assertSame($guestQuote, $this->checkout->quote);
@@ -159,6 +167,9 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
+        // The log names the quote the URL claims, never the signature that was sent
+        $this->logger->expects($this->once())->method('warning')
+            ->with($this->stringContains('invalid or expired'), ['quote_id' => '42']);
         $confirm->execute();
     }
 
@@ -186,6 +197,8 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->method('getActive')->willThrowException(new NoSuchEntityException());
 
         $this->session->expects($this->never())->method('replaceQuote');
+        $this->logger->expects($this->once())->method('warning')
+            ->with($this->stringContains('not found or no longer active'), ['quote_id' => '42']);
         $confirm->execute();
     }
 
@@ -195,6 +208,8 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->method('getActive')->willReturn($this->quote(42, 100.0, 9));
 
         $this->session->expects($this->never())->method('replaceQuote');
+        $this->logger->expects($this->once())->method('warning')
+            ->with($this->stringContains('belongs to a customer'), ['quote_id' => '42']);
         $confirm->execute();
     }
 
@@ -207,6 +222,8 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
+        // Not a recovery attempt at all, so nothing to log
+        $this->logger->expects($this->never())->method($this->anything());
         $confirm->execute();
     }
 
@@ -216,6 +233,7 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
+        $this->logger->expects($this->never())->method($this->anything());
         $confirm->execute();
     }
 
@@ -225,6 +243,8 @@ class ConfirmSessionRecoveryTest extends TestCase
         $this->cartRepository->expects($this->never())->method('getActive');
 
         $this->session->expects($this->never())->method('replaceQuote');
+        $this->logger->expects($this->once())->method('warning')
+            ->with($this->stringContains('not a scalar'));
         $confirm->execute();
     }
 }
