@@ -38,6 +38,9 @@ namespace Astound\Affirm\Controller\Payment;
 
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
+use Astound\Affirm\Model\CheckoutFlowType;
+use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Model\Config;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -47,6 +50,8 @@ use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\GuestCartRepositoryInterface;
+use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
+use Magento\Quote\Api\CartRepositoryInterface;
 
 
 /**
@@ -102,6 +107,25 @@ class Confirm implements CsrfAwareActionInterface
      */
     public $guestCartRepository;
 
+    /**
+     * @var ConfirmUrlSignature
+     */
+    public $confirmUrlSignature;
+
+    /**
+     * @var CartRepositoryInterface
+     */
+    public $cartRepository;
+
+    /**
+     * @var Config
+     */
+    public $affirmConfig;
+
+    /**
+     * @var Logger
+     */
+    private $logger;
 
     /**
      * Inject objects to the Confirm action
@@ -119,9 +143,17 @@ class Confirm implements CsrfAwareActionInterface
         MessageManagerInterface $messageManager,
         EventManagerInterface $_eventManager,
         RequestInterface $request,
-        GuestCartRepositoryInterface $guestCartRepository
+        GuestCartRepositoryInterface $guestCartRepository,
+        ConfirmUrlSignature $confirmUrlSignature,
+        CartRepositoryInterface $cartRepository,
+        Config $affirmConfig,
+        Logger $logger
     ) {
+        $this->affirmConfig = $affirmConfig;
+        $this->logger = $logger;
         $this->guestCartRepository = $guestCartRepository;
+        $this->confirmUrlSignature = $confirmUrlSignature;
+        $this->cartRepository = $cartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
@@ -179,6 +211,66 @@ class Confirm implements CsrfAwareActionInterface
     }
 
     /**
+     * Use the quote the confirm URL was made for, when the session has none. Affirm's cross-site POST may arrive
+     * without the session cookie, so the session starts empty. A session that already has a quote is left as it is:
+     * the URL is never used to replace it. The signed quote_id is trusted only with a valid, unexpired signature and
+     * only for an active guest quote. Only when Checkout Flow Type is redirect: the modal returns in the shopper's
+     * own page, and its confirm URL carries no signed quote.
+     *
+     * @return void
+     */
+    private function restoreQuoteIfSessionLost()
+    {
+        if ($this->affirmConfig->getCheckoutFlowType() !== CheckoutFlowType::CHECKOUT_FLOW_REDIRECT) {
+            return;
+        }
+        if ($this->quote && $this->quote->getId() && $this->quote->getGrandTotal()) {
+            return;
+        }
+        $quoteId = $this->request->getParam('quote_id');
+        if (!is_scalar($quoteId)) {
+            // No quote_id at all, or ?quote_id[]=1: not a quote id
+            $this->logger->warning(
+                $quoteId === null
+                    ? 'Affirm confirm: session has no quote and the URL carries no quote_id'
+                    : 'Affirm confirm: session has no quote and quote_id is not a scalar, not recovering'
+            );
+            return;
+        }
+        // Never log the signature itself, only the quote id it was claimed for (cut short: it comes from the URL)
+        $logContext = ['quote_id' => substr((string)$quoteId, 0, 20)];
+        if (!$this->confirmUrlSignature->isValid(
+            $quoteId,
+            $this->request->getParam('quote_exp'),
+            $this->request->getParam('quote_sig')
+        )) {
+            $this->logger->warning(
+                'Affirm confirm: session has no quote and the signature of the URL is invalid or expired',
+                $logContext
+            );
+            return;
+        }
+        try {
+            $quote = $this->cartRepository->getActive((int)$quoteId);
+        } catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+            $this->logger->warning('Affirm confirm: the signed quote is not found or no longer active', $logContext);
+            return;
+        }
+        // Only recover guest quotes; customer quotes still require their own session.
+        if ($quote->getCustomerId()) {
+            $this->logger->warning(
+                'Affirm confirm: the signed quote belongs to a customer, not recovering',
+                $logContext
+            );
+            return;
+        }
+        $this->logger->info('Affirm confirm: session had no quote, recovered it from the signed URL', $logContext);
+        $this->checkoutSession->replaceQuote($quote);
+        $this->quote = $quote;
+        $this->checkout->quote = $quote;
+    }
+
+    /**
      * Dispatch request
      *
      * @return void
@@ -202,6 +294,9 @@ class Confirm implements CsrfAwareActionInterface
                     $productQuote = $this->loadProductQuote($cartId);
                     $this->checkout->useExpressProductQuote($productQuote);
                     $this->quote = $productQuote;
+                } else {
+                    // Session cookie not sent back on Affirm's cross-site POST: recover the guest quote
+                    $this->restoreQuoteIfSessionLost();
                 }
                 $this->checkout->place($token);
                 if ($isProductDetailCheckout && $cartQuoteId) {

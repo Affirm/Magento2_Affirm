@@ -4,6 +4,7 @@ namespace Astound\Affirm\Model;
 use Astound\Affirm\Gateway\Helper\Util;
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Api\InlineCheckoutInterface;
+use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\Module\ResourceInterface;
 use Magento\Framework\UrlInterface;
@@ -30,6 +31,11 @@ class InlineCheckout implements InlineCheckoutInterface
      * @var UrlInterface
      */
     private $urlBuilder;
+
+    /**
+     * @var ConfigProvider
+     */
+    private $configProvider;
     /**
      * @var ResourceInterface
      */
@@ -78,8 +84,10 @@ class InlineCheckout implements InlineCheckoutInterface
         ProductMetadataInterface $productMetadata,
         Util $util,
         QuoteValidator $quoteValidator,
-        ObjectManagerInterface $objectManager
+        ObjectManagerInterface $objectManager,
+        ConfigProvider $configProvider
     ){
+        $this->configProvider = $configProvider;
         $this->session = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
         $this->urlBuilder = $urlInterface;
@@ -104,7 +112,7 @@ class InlineCheckout implements InlineCheckoutInterface
             return json_encode(array(
                 'merchant' => array(
                     'user_confirmation_url'        => $this->urlBuilder
-                        ->getUrl('affirm/payment/confirm', ['_secure' => true]),
+                        ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote)),
                     'user_cancel_url'              => $this->urlBuilder
                         ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                     'user_confirmation_url_action' => 'POST',
@@ -120,7 +128,7 @@ class InlineCheckout implements InlineCheckoutInterface
         $checkoutObject = array(
             'merchant' => array(
                 'user_confirmation_url'        => $this->urlBuilder
-                    ->getUrl('affirm/payment/confirm', ['_secure' => true]),
+                    ->getUrl('affirm/payment/confirm', $this->configProvider->getConfirmUrlParams($quote)),
                 'user_cancel_url'              => $this->urlBuilder
                     ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                 'user_confirmation_url_action' => 'POST',

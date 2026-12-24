@@ -34,7 +34,8 @@ class ConfigProviderTest extends TestCase
             $this->createMock(CheckoutSession::class),
             $this->createMock(ProductMetadataInterface::class),
             $affirmConfig,
-            $logger ?: $this->createMock(Logger::class)
+            $logger ?: $this->createMock(Logger::class),
+            $this->createMock(\Astound\Affirm\Model\Payment\ConfirmUrlSignature::class)
         );
         return $provider->getConfig()['payment'][ConfigProvider::CODE];
     }

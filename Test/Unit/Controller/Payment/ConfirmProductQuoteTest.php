@@ -70,7 +70,11 @@ class ConfirmProductQuoteTest extends TestCase
             $this->messageManager,
             $this->createMock(EventManagerInterface::class),
             $request,
-            $cartRepository
+            $cartRepository,
+            $this->createMock(\Astound\Affirm\Model\Payment\ConfirmUrlSignature::class),
+            $this->createMock(\Magento\Quote\Api\CartRepositoryInterface::class),
+            $this->createMock(\Astound\Affirm\Model\Config::class),
+            $this->createMock(\Astound\Affirm\Logger\Logger::class)
         );
     }
 
