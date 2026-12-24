@@ -39,8 +39,8 @@ namespace Astound\Affirm\Controller\Payment;
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
 use Astound\Affirm\Model\CheckoutFlowType;
-use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -123,7 +123,7 @@ class Confirm implements CsrfAwareActionInterface
     public $affirmConfig;
 
     /**
-     * @var Logger
+     * @var AffirmLoggerInterface
      */
     private $logger;
 
@@ -135,6 +135,8 @@ class Confirm implements CsrfAwareActionInterface
      * @param MessageManagerInterface   $messageManager
      * @param EventManagerInterface     $_eventManager
      * @param RequestInterface          $request
+     * @param GuestCartRepositoryInterface $guestCartRepository
+     * @param AffirmLoggerInterface     $logger
      */
     public function __construct(
         Checkout                $checkout,
@@ -147,7 +149,7 @@ class Confirm implements CsrfAwareActionInterface
         ConfirmUrlSignature $confirmUrlSignature,
         CartRepositoryInterface $cartRepository,
         Config $affirmConfig,
-        Logger $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->affirmConfig = $affirmConfig;
         $this->logger = $logger;
