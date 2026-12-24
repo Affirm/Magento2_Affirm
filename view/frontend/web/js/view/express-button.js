@@ -30,7 +30,7 @@ define([
     var REDIRECT_FLAG = 'affirmExpressRedirected';
 
     // The page-wide pageshow listener is added once, however many buttons the page has
-    var pageshowBound = false;
+    var pageshowEventListenerAdded = false;
 
     return Component.extend({
         defaults: {
@@ -90,10 +90,10 @@ define([
                 // Storage can be blocked; the page is then left as the browser restored it
                 return;
             }
-            if (pageshowBound) {
+            if (pageshowEventListenerAdded) {
                 return;
             }
-            pageshowBound = true;
+            pageshowEventListenerAdded = true;
             window.addEventListener('pageshow', function (event) {
                 var sentToAffirm = false;
 
