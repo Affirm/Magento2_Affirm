@@ -344,4 +344,11 @@
         </arguments>
     </type>
 
+    <!-- Needed in every area: the Express checkout managers (REST) take ConfigProvider to sign the confirm URL -->
+    <type name="Astound\Affirm\Model\Ui\ConfigProvider">
+        <arguments>
+            <argument name="config" xsi:type="object">OnePicaAffirmGatewayConfig</argument>
+        </arguments>
+    </type>
+
 </config>
