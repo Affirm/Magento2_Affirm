@@ -33,6 +33,7 @@
  */
 define(
     [
+        'Astound_Affirm/js/model/error-reporter',
         'jquery',
         'Magento_Checkout/js/model/quote',
         'Magento_Checkout/js/model/url-builder',
@@ -41,7 +42,7 @@ define(
         'Magento_Customer/js/model/customer',
         'Magento_Checkout/js/model/full-screen-loader'
     ],
-    function ($, quote, urlBuilder, storage, errorProcessor, customer, fullScreenLoader) {
+    function (errorReporter, $, quote, urlBuilder, storage, errorProcessor, customer, fullScreenLoader) {
         'use strict';
 
         return function (messageContainer) {
@@ -77,6 +78,7 @@ define(
                 }
             ).fail(
                 function (response) {
+                    errorReporter.captureRequestFailure('set_payment_method', response);
                     errorProcessor.process(response, messageContainer);
                     fullScreenLoader.stopLoader();
                 }

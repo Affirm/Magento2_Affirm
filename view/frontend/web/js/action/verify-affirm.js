@@ -32,6 +32,7 @@
  *
  */
 define([
+    'Astound_Affirm/js/model/error-reporter',
     'jquery',
     'Magento_Customer/js/model/authentication-popup',
     'Magento_Customer/js/customer-data',
@@ -40,7 +41,7 @@ define([
     'Magento_Checkout/js/model/full-screen-loader',
     'Magento_Checkout/js/model/error-processor'
 ],
-    function ($, authenticationPopup, customerData, urlBuilder, storage, fullScreenLoader, errorProcessor) {
+    function (errorReporter, $, authenticationPopup, customerData, urlBuilder, storage, fullScreenLoader, errorProcessor) {
         'use strict';
 
         return function (messageContainer) {
@@ -51,6 +52,7 @@ define([
                     return response;
                 }).fail(
                     function (response) {
+                        errorReporter.captureRequestFailure('verify', response);
                         errorProcessor.process(response, messageContainer);
                 });
             fullScreenLoader.stopLoader();

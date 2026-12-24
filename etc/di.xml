@@ -339,6 +339,7 @@
                 <item name="file" xsi:type="object">Astound\Affirm\Logger\Destination\File</item>
                 <item name="db" xsi:type="object">Astound\Affirm\Logger\Destination\Db</item>
                 <item name="tracker" xsi:type="object">Astound\Affirm\Logger\Destination\Tracker</item>
+                <item name="sentry" xsi:type="object">Astound\Affirm\Logger\SentryHandler</item>
             </argument>
             <argument name="processors" xsi:type="array">
                 <item name="redact" xsi:type="object">Astound\Affirm\Logger\Processor\Redactor</item>
@@ -376,6 +377,12 @@
     <type name="Astound\Affirm\Logger\TrackerHandler">
         <arguments>
             <argument name="errorTracker" xsi:type="object">Astound\Affirm\Helper\ErrorTracker\Proxy</argument>
+        </arguments>
+    </type>
+    <!-- Sentry reporting is always on (it only needs the DSN) and has no admin setting. -->
+    <type name="Astound\Affirm\Logger\SentryHandler">
+        <arguments>
+            <argument name="level" xsi:type="number">400</argument>
         </arguments>
     </type>
     <type name="Astound\Affirm\Logger\DbHandler">

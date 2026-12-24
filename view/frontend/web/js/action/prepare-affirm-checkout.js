@@ -33,6 +33,7 @@
  */
 define(
     [
+        'Astound_Affirm/js/model/error-reporter',
         'Magento_Checkout/js/model/quote',
         'Magento_Checkout/js/model/url-builder',
         'mage/storage',
@@ -41,7 +42,7 @@ define(
         'Magento_Checkout/js/action/get-totals',
         'Magento_Checkout/js/model/full-screen-loader'
     ],
-    function (quote, urlBuilder, storage, errorProcessor, customer, getTotalsAction, fullScreenLoader) {
+    function (errorReporter, quote, urlBuilder, storage, errorProcessor, customer, getTotalsAction, fullScreenLoader) {
         'use strict';
 
         return function (messageContainer) {
@@ -52,6 +53,7 @@ define(
                 serviceUrl
             ).fail(
                 function (response) {
+                    errorReporter.captureRequestFailure('prepare_checkout', response);
                     errorProcessor.process(response, messageContainer);
                 }
             ).always(

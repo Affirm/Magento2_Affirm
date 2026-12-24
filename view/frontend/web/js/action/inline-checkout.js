@@ -34,10 +34,11 @@
 /*jshint browser:true jquery:true*/
 /*global alert*/
 define([
+    'Astound_Affirm/js/model/error-reporter',
     'jquery',
     'mage/storage',
     'Magento_Checkout/js/model/url-builder',
-], function ($,storage, urlBuilder) {
+], function (errorReporter, $,storage, urlBuilder) {
     'use strict';
     var configData = window.checkoutConfig.payment['affirm_gateway'];
     var checkoutObject
@@ -112,6 +113,7 @@ define([
                 }
             ).fail(
                 function (response) {
+                    errorReporter.captureRequestFailure('inline_checkout', response);
                     console.log(response)
                 }
             )
@@ -143,6 +145,7 @@ define([
                 }
             ).fail(
                 function (response) {
+                    errorReporter.captureRequestFailure('inline_checkout', response);
                     console.log(response)
                 }
             )

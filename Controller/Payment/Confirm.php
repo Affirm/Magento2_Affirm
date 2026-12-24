@@ -333,6 +333,11 @@ class Confirm implements CsrfAwareActionInterface
                 );
                 return $resultRedirect->setPath('checkout/cart');
             } catch (\Exception $e) {
+                // Reaches Sentry, if enabled under Logging, through its destination
+                $this->logger->error(
+                    'Affirm order confirmation failed: ' . $e->getMessage(),
+                    ['exception' => $e, 'transaction_step' => 'confirm']
+                );
                 $this->messageManager->addExceptionMessage(
                     $e,
                     __('We can\'t place the order.')
