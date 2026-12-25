@@ -93,7 +93,7 @@ class Edit
     }
 
     /**
-     * Plugin for edit order address in admin
+     * Plugin for editing the order address in admin
      *
      * @param Address $controller
      * @param callable   $method

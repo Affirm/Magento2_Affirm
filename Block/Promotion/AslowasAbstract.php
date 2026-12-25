@@ -96,7 +96,7 @@ abstract class AslowasAbstract extends \Magento\Framework\View\Element\Template
     public $productCollectionFactory;
 
     /**
-     * Product collection factory
+     * Product collection
      *
      * @var \Magento\Catalog\Model\ResourceModel\Product\Collection
      */
@@ -235,8 +235,8 @@ abstract class AslowasAbstract extends \Magento\Framework\View\Element\Template
     }
 
     /**
-     * Apply specific validation before show the block on front.
-     * If validation will not passed, don't show this block in general.
+     * Apply specific validation before showing the block on front.
+     * If validation does not pass, don't show this block in general.
      *
      * @return string|void
      */
