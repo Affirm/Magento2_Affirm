@@ -5,11 +5,13 @@ use Astound\Affirm\Helper\FinancingProgram;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Checkout\Model\Session;
 use Magento\Directory\Model\Region;
 use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\Module\ResourceInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -79,7 +81,9 @@ class AffirmCheckoutManagerDiscountTest extends TestCase
             $affirmConfig,
             $this->createMock(Logger::class),
             $this->createMock(Region::class),
-            $this->createMock(ImageHelper::class)
+            $this->createMock(ImageHelper::class),
+            $this->createMock(UrlInterface::class),
+            $this->createMock(ConfigProvider::class)
         );
 
         return json_decode($manager->initCheckout(true), true);

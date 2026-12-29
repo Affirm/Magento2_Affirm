@@ -24,7 +24,9 @@ use Magento\Payment\Gateway\ConfigInterface;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\ProductMetadataInterface;
 use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Model\CheckoutFlowType;
 use Astound\Affirm\Model\Config as ConfigAffirm;
+use Astound\Affirm\Model\Payment\ConfirmUrlSignature;
 
 /**
  * Class ConfigProvider
@@ -83,6 +85,11 @@ class ConfigProvider implements ConfigProviderInterface
     private $logger;
 
     /**
+     * @var ConfirmUrlSignature
+     */
+    private $confirmUrlSignature;
+
+    /**
      * Inject all needed object for getting data from config
      *
      * @param ConfigInterface          $config
@@ -91,6 +98,7 @@ class ConfigProvider implements ConfigProviderInterface
      * @param ProductMetadataInterface $productMetadata
      * @param ConfigAffirm             $configAffirm
      * @param Logger                   $logger
+     * @param ConfirmUrlSignature       $confirmUrlSignature
      */
     public function __construct(
         ConfigInterface $config,
@@ -98,14 +106,45 @@ class ConfigProvider implements ConfigProviderInterface
         CheckoutSession $checkoutSession,
         ProductMetadataInterface $productMetadata,
         ConfigAffirm $configAffirm,
-        Logger $logger
+        Logger $logger,
+        ConfirmUrlSignature $confirmUrlSignature
     ) {
         $this->logger = $logger;
+        $this->confirmUrlSignature = $confirmUrlSignature;
         $this->config = $config;
         $this->urlBuilder = $urlInterface;
         $this->checkoutSession = $checkoutSession;
         $this->productMetadata = $productMetadata;
         $this->affirmConfig = $configAffirm;
+    }
+
+    /**
+     * Confirm URL params. Besides _secure, carry the quote id and a signature so the
+     * confirm action can recover the quote if the session cookie is not sent back by
+     * Affirm's cross-site POST (SameSite=Lax/Strict). Only a guest quote is named: recovery
+     * refuses a customer's, who must come back with their own session. Only a redirect return is cross-site, so the
+     * plain URL is used in modal mode.
+     *
+     * @param \Magento\Quote\Model\Quote|null $quote The quote of the checkout; the session's quote when not given
+     * @return array
+     */
+    public function getConfirmUrlParams($quote = null)
+    {
+        $params = ['_secure' => true];
+        if (!$this->returnsByRedirect()) {
+            return $params;
+        }
+        if ($quote === null && $this->checkoutSession->getQuoteId()) {
+            $quote = $this->checkoutSession->getQuote();
+        }
+        if (!$quote || !$quote->getId() || $quote->getCustomerId()) {
+            return $params;
+        }
+        $signed = $this->confirmUrlSignature->getParams($quote->getId());
+        if ($signed) {
+            $params['_query'] = $signed;
+        }
+        return $params;
     }
 
     /**
@@ -128,7 +167,7 @@ class ConfigProvider implements ConfigProviderInterface
                     'apiUrl' => $this->affirmConfig->getApiUrl(),
                     'merchant' => [
                         'user_confirmation_url' => $this->urlBuilder
-                                ->getUrl('affirm/payment/confirm', ['_secure' => true]),
+                                ->getUrl('affirm/payment/confirm', $this->getConfirmUrlParams()),
                         'user_cancel_url' => $this->urlBuilder
                                 ->getUrl('affirm/payment/cancel', ['_secure' => true]),
                         'user_confirmation_url_action' => 'POST'
@@ -155,6 +194,16 @@ class ConfigProvider implements ConfigProviderInterface
                 ]
             ]
         ];
+    }
+
+    /**
+     * Whether Affirm sends the shopper back by a cross-site redirect, as opposed to the modal
+     *
+     * @return bool
+     */
+    private function returnsByRedirect()
+    {
+        return $this->affirmConfig->getCheckoutFlowType() === CheckoutFlowType::CHECKOUT_FLOW_REDIRECT;
     }
 
     /**

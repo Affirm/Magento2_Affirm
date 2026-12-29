@@ -6,6 +6,7 @@ use Astound\Affirm\Helper\FinancingProgram;
 use Astound\Affirm\Logger\Logger;
 use Astound\Affirm\Model\AffirmCheckoutManager;
 use Astound\Affirm\Model\Config;
+use Astound\Affirm\Model\Ui\ConfigProvider;
 use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Catalog\Model\Product;
 use Magento\Checkout\Model\Session;
@@ -14,6 +15,7 @@ use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Module\ResourceInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\Payment\Model\MethodInterface;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -57,7 +59,9 @@ class AffirmCheckoutManagerExpressTest extends TestCase
             $affirmConfig,
             $this->createMock(Logger::class),
             $this->createMock(Region::class),
-            $imageHelper
+            $imageHelper,
+            $this->createMock(UrlInterface::class),
+            $this->createMock(ConfigProvider::class)
         );
 
         $method = new \ReflectionMethod($manager, 'applyExpressPayload');
@@ -179,7 +183,9 @@ class AffirmCheckoutManagerExpressTest extends TestCase
             $affirmConfig,
             $this->createMock(Logger::class),
             $this->createMock(Region::class),
-            $this->createMock(ImageHelper::class)
+            $this->createMock(ImageHelper::class),
+            $this->createMock(UrlInterface::class),
+            $this->createMock(ConfigProvider::class)
         );
 
         return $manager->initCheckout($express);
@@ -238,7 +244,9 @@ class AffirmCheckoutManagerExpressTest extends TestCase
             $affirmConfig,
             $this->createMock(Logger::class),
             $this->createMock(Region::class),
-            $this->createMock(ImageHelper::class)
+            $this->createMock(ImageHelper::class),
+            $this->createMock(UrlInterface::class),
+            $this->createMock(ConfigProvider::class)
         );
     }
 
@@ -267,5 +275,86 @@ class AffirmCheckoutManagerExpressTest extends TestCase
         $payload = json_decode($manager->initCheckoutForQuote($this->plainQuote()), true);
 
         $this->assertArrayNotHasKey('wrapped_items', $payload);
+    }
+
+    /**
+     * A manager whose provider names quote 42 in the confirm URL, as it does for a guest in the redirect flow.
+     */
+    private function managerWithConfirmUrls(Quote $sessionQuote): AffirmCheckoutManager
+    {
+        $session = $this->createMock(Session::class);
+        $session->method('getQuote')->willReturn($sessionQuote);
+        $affirmConfig = $this->createMock(Config::class);
+        $affirmConfig->method('isExpressCheckoutActive')->willReturn(true);
+        $affirmConfig->method('getCurrency')->willReturn('USD');
+        $provider = $this->createMock(ConfigProvider::class);
+        $provider->expects($this->once())->method('getConfirmUrlParams')->with($sessionQuote)
+            ->willReturn(['_secure' => true, '_query' => ['quote_id' => '42']]);
+        $urlBuilder = $this->createMock(UrlInterface::class);
+        $urlBuilder->method('getUrl')->willReturnCallback(
+            fn($route, $params) => 'https://shop.example.com/' . $route . '?' . http_build_query($params['_query'] ?? [])
+        );
+
+        return new AffirmCheckoutManager(
+            $session,
+            $this->createMock(CartRepositoryInterface::class),
+            $this->createMock(ProductMetadataInterface::class),
+            $this->createMock(ResourceInterface::class),
+            $this->createMock(ObjectManagerInterface::class),
+            $this->createMock(FinancingProgram::class),
+            $affirmConfig,
+            $this->createMock(Logger::class),
+            $this->createMock(Region::class),
+            $this->createMock(ImageHelper::class),
+            $urlBuilder,
+            $provider
+        );
+    }
+
+    public function testTheShoppersExpressClickBringsTheirOwnConfirmUrlWithTheQuote(): void
+    {
+        $payload = json_decode(
+            $this->managerWithConfirmUrls($this->plainQuote())->initCheckout(true),
+            true
+        );
+
+        $this->assertSame(
+            'https://shop.example.com/affirm/payment/confirm?quote_id=42',
+            $payload['merchant_urls']['user_confirmation_url']
+        );
+    }
+
+    public function testTheStandardCheckoutLeavesTheConfirmUrlToTheCheckoutConfig(): void
+    {
+        $affirmConfig = $this->createMock(Config::class);
+        $affirmConfig->method('isExpressCheckoutActive')->willReturn(true);
+        $affirmConfig->method('getCurrency')->willReturn('USD');
+        $provider = $this->createMock(ConfigProvider::class);
+        $provider->expects($this->never())->method('getConfirmUrlParams');
+        $payment = $this->createMock(Payment::class);
+        $method = $this->createMock(MethodInterface::class);
+        $method->method('canUseForCountry')->willReturn(true);
+        $payment->method('getMethodInstance')->willReturn($method);
+        $quote = $this->plainQuote();
+        $quote->method('getPayment')->willReturn($payment);
+        $session = $this->createMock(Session::class);
+        $session->method('getQuote')->willReturn($quote);
+
+        $manager = new AffirmCheckoutManager(
+            $session,
+            $this->createMock(CartRepositoryInterface::class),
+            $this->createMock(ProductMetadataInterface::class),
+            $this->createMock(ResourceInterface::class),
+            $this->createMock(ObjectManagerInterface::class),
+            $this->createMock(FinancingProgram::class),
+            $affirmConfig,
+            $this->createMock(Logger::class),
+            $this->createMock(Region::class),
+            $this->createMock(ImageHelper::class),
+            $this->createMock(UrlInterface::class),
+            $provider
+        );
+
+        $this->assertArrayNotHasKey('merchant_urls', json_decode($manager->initCheckout(false), true));
     }
 }

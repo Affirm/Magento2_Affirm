@@ -103,11 +103,24 @@ class ButtonConfig
     }
 
     /**
+     * The gateway's config
+     *
+     * @return array
+     */
+    private function getGatewayConfig()
+    {
+        return $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+    }
+
+    /**
+     * Carries no confirm URL: every button can be rendered into a page cached for all visitors, so none may hold
+     * this visitor's quote. The confirm URL arrives with the click, in the merchant_urls of the checkout response.
+     *
      * @return array
      */
     private function getCommonConfig()
     {
-        $gateway = $this->configProvider->getConfig()['payment'][ConfigProvider::CODE];
+        $gateway = $this->getGatewayConfig();
 
         return [
             'storeCode' => $this->storeManager->getStore()->getCode(),
@@ -116,7 +129,7 @@ class ButtonConfig
             'locale' => $gateway['locale'],
             'countryCode' => $gateway['countryCode'],
             // Standard merchant block plus the Express-only fields
-            'merchant' => array_merge($gateway['merchant'], [
+            'merchant' => array_merge(array_diff_key($gateway['merchant'], ['user_confirmation_url' => true]), [
                 'checkout_variant' => 'express',
                 'shipping_and_totals_callback_url' => $gateway['expressShippingUrl']
             ])
