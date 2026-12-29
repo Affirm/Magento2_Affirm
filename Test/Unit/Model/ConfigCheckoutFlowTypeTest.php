@@ -62,4 +62,21 @@ class ConfigCheckoutFlowTypeTest extends TestCase
     {
         $this->assertNull($this->config(null)->getCheckoutFlowType());
     }
+
+    public static function confirmActions(): array
+    {
+        return [
+            'redirect returns by GET so the session cookie comes along' => ['redirect', 'GET'],
+            'redirect saved in capitals' => ['REDIRECT', 'GET'],
+            'modal keeps POST' => ['modal', 'POST'],
+            'legacy capitalised modal keeps POST' => ['Modal', 'POST'],
+            'unset keeps POST' => [null, 'POST'],
+        ];
+    }
+
+    #[DataProvider('confirmActions')]
+    public function testConfirmUrlIsReturnedToByGetOnlyInTheRedirectFlow($stored, string $expected): void
+    {
+        $this->assertSame($expected, $this->config($stored)->getConfirmUrlAction());
+    }
 }

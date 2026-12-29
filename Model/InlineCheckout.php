@@ -31,6 +31,10 @@ class InlineCheckout implements InlineCheckoutInterface
      */
     private $urlBuilder;
     /**
+     * @var Config
+     */
+    private $affirmConfig;
+    /**
      * @var ResourceInterface
      */
     private $moduleResource;
@@ -78,8 +82,10 @@ class InlineCheckout implements InlineCheckoutInterface
         ProductMetadataInterface $productMetadata,
         Util $util,
         QuoteValidator $quoteValidator,
-        ObjectManagerInterface $objectManager
+        ObjectManagerInterface $objectManager,
+        Config $affirmConfig
     ){
+        $this->affirmConfig = $affirmConfig;
         $this->session = $checkoutSession;
         $this->quote = $checkoutSession->getQuote();
         $this->urlBuilder = $urlInterface;
@@ -107,7 +113,7 @@ class InlineCheckout implements InlineCheckoutInterface
                         ->getUrl('affirm/payment/confirm', ['_secure' => true]),
                     'user_cancel_url'              => $this->urlBuilder
                         ->getUrl('affirm/payment/cancel', ['_secure' => true]),
-                    'user_confirmation_url_action' => 'POST',
+                    'user_confirmation_url_action' => $this->affirmConfig->getConfirmUrlAction(),
                 ),
                 'order_id' => $quote->getReservedOrderId(),
                 'total'    => $this->util->formatToCents($quote->getGrandTotal())
@@ -123,7 +129,7 @@ class InlineCheckout implements InlineCheckoutInterface
                     ->getUrl('affirm/payment/confirm', ['_secure' => true]),
                 'user_cancel_url'              => $this->urlBuilder
                     ->getUrl('affirm/payment/cancel', ['_secure' => true]),
-                'user_confirmation_url_action' => 'POST',
+                'user_confirmation_url_action' => $this->affirmConfig->getConfirmUrlAction(),
             ),
             'order_id' => $quote->getReservedOrderId(),
             'shipping_amount' => $this->util->formatToCents($quote->getShippingAddress()->getShippingAmount()),

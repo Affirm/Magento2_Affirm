@@ -187,7 +187,9 @@ class Confirm implements CsrfAwareActionInterface
     public function execute()
     {
     
-        $token = $this->request->getPostValue('checkout_token');
+        // Affirm returns the shopper by GET in the redirect flow (so the session cookie comes along) and by POST in
+        // the modal flow
+        $token = $this->request->getParam('checkout_token');
         // Set by a product page Express purchase only
         $cartId = $this->request->getParam('express_cart_id');
         $isProductDetailCheckout = $cartId !== null;

@@ -44,7 +44,7 @@ class ConfirmProductQuoteTest extends TestCase
     private function confirm(array $params, ?Quote $productQuote, bool $quoteExists = true): Confirm
     {
         $request = $this->createMock(Http::class);
-        $request->method('getPostValue')->willReturn('checkout-token');
+        $params += ['checkout_token' => 'checkout-token'];
         $request->method('getParam')->willReturnCallback(fn($name) => $params[$name] ?? null);
 
         $session = $this->createMock(Session::class);
@@ -105,5 +105,15 @@ class ConfirmProductQuoteTest extends TestCase
         $quote->setData('customer_id', 9);
 
         $this->assertRejected($this->confirm(['express_cart_id' => str_repeat('a', 32)], $quote));
+    }
+
+    public function testNothingIsPlacedWithoutACheckoutToken(): void
+    {
+        $confirm = $this->confirm(['checkout_token' => null], null);
+
+        $this->checkout->expects($this->never())->method('place');
+        $this->checkout->expects($this->never())->method('useExpressProductQuote');
+
+        $confirm->execute();
     }
 }
