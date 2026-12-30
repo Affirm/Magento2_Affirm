@@ -43,6 +43,11 @@
                         </resource>
                     </resource>
                 </resource>
+                <resource id="Magento_Backend::system">
+                    <resource id="Magento_Integration::extensions">
+                        <resource id="Astound_Affirm::logs" title="Affirm Error Logs" sortOrder="60"/>
+                    </resource>
+                </resource>
             </resource>
         </resources>
     </acl>

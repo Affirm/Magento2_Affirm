@@ -20,6 +20,7 @@ namespace Astound\Affirm\Gateway\Validator\Client;
 
 use Magento\Payment\Gateway\Helper\SubjectReader;
 use Astound\Affirm\Gateway\Helper\Util;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Helper\ErrorTracker;
 use Magento\Payment\Gateway\Validator\ResultInterface;
 use Magento\Payment\Gateway\Validator\ResultInterfaceFactory;
@@ -30,11 +31,11 @@ use Magento\Payment\Gateway\Validator\ResultInterfaceFactory;
 class PaymentActionsValidator extends AbstractResponseValidator
 {
     /**
-     * Error Tracker
+     * Affirm logger; also reports declines to Affirm's error tracker
      *
-     * @var ErrorTracker
+     * @var AffirmLoggerInterface
      */
-    public $errorTracker;
+    public $logger;
 
     /**
      * Affirm Utils
@@ -44,18 +45,18 @@ class PaymentActionsValidator extends AbstractResponseValidator
     public $util;
 
     /**
-     * Inject result factory and error tracker
+     * Inject result factory and logger
      * 
      * @param ResultInterfaceFactory $resultFactory
-     * @param ErrorTracker $error_tracker
+     * @param AffirmLoggerInterface $logger
      * @param Util $util
      */
     public function __construct(
         ResultInterfaceFactory $resultFactory,
-        ErrorTracker $errorTracker,
+        AffirmLoggerInterface $logger,
         Util $util
     ) {
-        $this->errorTracker = $errorTracker;
+        $this->logger = $logger;
         $this->util = $util;
         parent::__construct($resultFactory);
     }
@@ -126,11 +127,12 @@ class PaymentActionsValidator extends AbstractResponseValidator
                     : 'auth';
             }
 
-            $this->errorTracker->logErrorToAffirm(
-                transaction_step: $transaction_step,
-                error_type: ErrorTracker::TRANSACTION_DECLINED,
-                error_message: $errorMessages[0]->render()
-            );
+            $this->logger->error($errorMessages[0]->render(), [
+                'affirm_report' => [
+                    'transaction_step' => $transaction_step,
+                    'error_type' => ErrorTracker::TRANSACTION_DECLINED
+                ]
+            ]);
             
             throw new \Magento\Framework\Validator\Exception(__($errorMessages[0]));
         }

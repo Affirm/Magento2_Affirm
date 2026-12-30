@@ -3,7 +3,7 @@ namespace Astound\Affirm\Model\Express\PDP;
 
 use Astound\Affirm\Api\ExpressProductCheckoutInterface;
 use Astound\Affirm\Model\AffirmCheckoutManager;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\Config;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Customer\Model\Session as CustomerSession;
@@ -67,7 +67,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
     /** @var Request */
     private $request;
 
-    /** @var Logger */
+    /** @var AffirmLoggerInterface */
     private $logger;
 
     /**
@@ -84,7 +84,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
      * @param CartItemOptionsProcessor $cartItemOptionsProcessor
      * @param CookieManagerInterface $cookieManager
      * @param Request $request
-     * @param Logger $logger
+     * @param AffirmLoggerInterface $logger
      */
     public function __construct(
         Config $config,
@@ -100,7 +100,7 @@ class ProductDetailPageCheckoutManager implements ExpressProductCheckoutInterfac
         CartItemOptionsProcessor $cartItemOptionsProcessor,
         CookieManagerInterface $cookieManager,
         Request $request,
-        Logger $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->config = $config;
         $this->productRepository = $productRepository;

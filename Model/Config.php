@@ -43,7 +43,7 @@ use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\Locale\Resolver;
 use Magento\Directory\Model\Currency;
 use Magento\Tax\Model\Config as TaxConfig;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\Entity\Attribute\Source\FinancingProgramType;
 use Astound\Affirm\Model\Config\Backend\CartLayout;
 use Astound\Affirm\Model\Config\Backend\MinicartLayout;
@@ -125,7 +125,7 @@ class Config implements ConfigInterface
     public $storeId;
 
     /**
-     * @var Logger
+     * @var AffirmLoggerInterface
      */
     private $logger;
 
@@ -195,7 +195,7 @@ class Config implements ConfigInterface
      * @param Resolver              $store
      * @param Currency              $currency
      * @param TaxConfig             $taxConfig
-     * @param Logger                $logger
+     * @param AffirmLoggerInterface                $logger
      */
     public function __construct(
         ScopeConfigInterface $scopeConfig,
@@ -203,7 +203,7 @@ class Config implements ConfigInterface
         Resolver $store,
         Currency $currency,
         TaxConfig $taxConfig,
-        Logger $logger
+        AffirmLoggerInterface $logger
     )
     {
         $this->logger = $logger;

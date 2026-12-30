@@ -2,7 +2,7 @@
 
 namespace Astound\Affirm\ViewModel\Express;
 
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Astound\Affirm\Model\Express\ButtonConfig;
 use Astound\Affirm\Model\Express\PDP\ProductSupport;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
@@ -19,15 +19,15 @@ class PDPButton implements ArgumentInterface
     /** @var ProductSupport */
     private $productSupport;
 
-    /** @var Logger */
+    /** @var AffirmLoggerInterface */
     private $logger;
 
     /**
      * @param ButtonConfig $buttonConfig
      * @param ProductSupport $productSupport
-     * @param Logger $logger
+     * @param AffirmLoggerInterface $logger
      */
-    public function __construct(ButtonConfig $buttonConfig, ProductSupport $productSupport, Logger $logger)
+    public function __construct(ButtonConfig $buttonConfig, ProductSupport $productSupport, AffirmLoggerInterface $logger)
     {
         $this->buttonConfig = $buttonConfig;
         $this->productSupport = $productSupport;

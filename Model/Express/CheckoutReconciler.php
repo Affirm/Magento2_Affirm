@@ -2,7 +2,7 @@
 namespace Astound\Affirm\Model\Express;
 
 use Astound\Affirm\Gateway\Http\Client\ClientService;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\Http\TransferFactoryInterface;
 
@@ -27,14 +27,14 @@ class CheckoutReconciler
     /** @var ShippingTotalsCalculator */
     private $calculator;
 
-    /** @var Logger */
+    /** @var AffirmLoggerInterface */
     private $logger;
 
     public function __construct(
         TransferFactoryInterface $transferFactory,
         ClientService $client,
         ShippingTotalsCalculator $calculator,
-        Logger $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->transferFactory = $transferFactory;
         $this->client = $client;

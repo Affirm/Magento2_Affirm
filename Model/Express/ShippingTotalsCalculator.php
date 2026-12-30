@@ -2,7 +2,7 @@
 namespace Astound\Affirm\Model\Express;
 
 use Astound\Affirm\Helper\Currency;
-use Astound\Affirm\Logger\Logger;
+use Astound\Affirm\Api\AffirmLoggerInterface;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Directory\Model\CountryFactory;
 use Magento\Directory\Model\RegionFactory;
@@ -46,7 +46,7 @@ class ShippingTotalsCalculator
     /** @var DirectoryHelper */
     private $directoryHelper;
 
-    /** @var Logger */
+    /** @var AffirmLoggerInterface */
     private $logger;
 
     public function __construct(
@@ -54,7 +54,7 @@ class ShippingTotalsCalculator
         RegionFactory $regionFactory,
         Currency $currencyHelper,
         DirectoryHelper $directoryHelper,
-        Logger $logger
+        AffirmLoggerInterface $logger
     ) {
         $this->logger = $logger;
         $this->countryFactory = $countryFactory;
