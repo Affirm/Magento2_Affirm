@@ -161,8 +161,7 @@ class Confirm implements CsrfAwareActionInterface
 
     /**
      * The quote of a product page Express purchase, named by its masked id in the confirmation URL (the internal
-     * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
-     * carry the session at all.
+     * id is never exposed). It is not the quote in the shopper's session.
      *
      * @param string $cartId The express_cart_id of the confirmation URL
      * @return \Magento\Quote\Model\Quote
@@ -269,5 +268,7 @@ class Confirm implements CsrfAwareActionInterface
                 return $resultRedirect->setPath('checkout/cart');
             }
         }
+        $this->messageManager->addErrorMessage(__('We can\'t place the order. Please try again.'));
+        return $resultRedirect->setPath('checkout/cart');
     }
 }

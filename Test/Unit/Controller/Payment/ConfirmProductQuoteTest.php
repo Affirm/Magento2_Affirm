@@ -146,12 +146,14 @@ class ConfirmProductQuoteTest extends TestCase
         $confirm->execute();
     }
 
-    public function testNothingIsPlacedWithoutACheckoutToken(): void
+    public function testWithoutACheckoutTokenNothingIsPlacedAndTheShopperGetsAMessageAtTheCart(): void
     {
         $confirm = $this->confirm([], null, true, 'redirect', []);
 
         $this->checkout->expects($this->never())->method('place');
         $this->checkout->expects($this->never())->method('useExpressProductQuote');
+        $this->messageManager->expects($this->once())->method('addErrorMessage');
+        $this->redirect->expects($this->once())->method('setPath')->with('checkout/cart')->willReturnSelf();
 
         $confirm->execute();
     }
