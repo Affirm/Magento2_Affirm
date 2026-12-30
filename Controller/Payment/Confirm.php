@@ -38,6 +38,8 @@ namespace Astound\Affirm\Controller\Payment;
 
 use Magento\Checkout\Model\Session;
 use Astound\Affirm\Model\Checkout;
+use Astound\Affirm\Model\CheckoutFlowType;
+use Astound\Affirm\Model\Config;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -102,6 +104,11 @@ class Confirm implements CsrfAwareActionInterface
      */
     public $guestCartRepository;
 
+    /**
+     * @var Config
+     */
+    private $affirmConfig;
+
 
     /**
      * Inject objects to the Confirm action
@@ -111,6 +118,8 @@ class Confirm implements CsrfAwareActionInterface
      * @param MessageManagerInterface   $messageManager
      * @param EventManagerInterface     $_eventManager
      * @param RequestInterface          $request
+     * @param GuestCartRepositoryInterface $guestCartRepository
+     * @param Config                    $affirmConfig
      */
     public function __construct(
         Checkout                $checkout,
@@ -119,8 +128,10 @@ class Confirm implements CsrfAwareActionInterface
         MessageManagerInterface $messageManager,
         EventManagerInterface $_eventManager,
         RequestInterface $request,
-        GuestCartRepositoryInterface $guestCartRepository
+        GuestCartRepositoryInterface $guestCartRepository,
+        Config $affirmConfig
     ) {
+        $this->affirmConfig = $affirmConfig;
         $this->guestCartRepository = $guestCartRepository;
         $this->checkout = $checkout;
         $this->checkoutSession = $checkoutSession;
@@ -150,8 +161,7 @@ class Confirm implements CsrfAwareActionInterface
 
     /**
      * The quote of a product page Express purchase, named by its masked id in the confirmation URL (the internal
-     * id is never exposed). It is not the quote in the shopper's session, and Affirm's cross-site POST may not
-     * carry the session at all.
+     * id is never exposed). It is not the quote in the shopper's session.
      *
      * @param string $cartId The express_cart_id of the confirmation URL
      * @return \Magento\Quote\Model\Quote
@@ -179,6 +189,21 @@ class Confirm implements CsrfAwareActionInterface
     }
 
     /**
+     * The token comes in the query of the GET Affirm returns the shopper by in the redirect flow, and in the body of
+     * the POST the modal flow sends. Each flow reads only its own, so a redirect-flow store takes no token from a
+     * POST body and a modal-flow store takes none from a URL.
+     *
+     * @return string|null
+     */
+    private function getCheckoutToken()
+    {
+        $token = $this->affirmConfig->getCheckoutFlowType() === CheckoutFlowType::CHECKOUT_FLOW_REDIRECT
+            ? $this->request->getQuery('checkout_token')
+            : $this->request->getPostValue('checkout_token');
+        return is_string($token) ? $token : null;
+    }
+
+    /**
      * Dispatch request
      *
      * @return void
@@ -187,7 +212,7 @@ class Confirm implements CsrfAwareActionInterface
     public function execute()
     {
     
-        $token = $this->request->getPostValue('checkout_token');
+        $token = $this->getCheckoutToken();
         // Set by a product page Express purchase only
         $cartId = $this->request->getParam('express_cart_id');
         $isProductDetailCheckout = $cartId !== null;
@@ -243,5 +268,7 @@ class Confirm implements CsrfAwareActionInterface
                 return $resultRedirect->setPath('checkout/cart');
             }
         }
+        $this->messageManager->addErrorMessage(__('We can\'t place the order. Please try again.'));
+        return $resultRedirect->setPath('checkout/cart');
     }
 }

@@ -827,6 +827,20 @@ class Config implements ConfigInterface
     }
 
     /**
+     * HTTP method with which Affirm returns the shopper to the confirm URL
+     *
+     * The redirect flow comes back from affirm.com, a cross-site navigation: a POST would not carry a SameSite=Lax
+     * session cookie, a top-level GET does, so the shopper keeps their own session and quote. The modal flow posts
+     * from the store's own page, so it keeps POST and the token stays out of the URL.
+     *
+     * @return string
+     */
+    public function getConfirmUrlAction()
+    {
+        return $this->getCheckoutFlowType() === CheckoutFlowType::CHECKOUT_FLOW_REDIRECT ? 'GET' : 'POST';
+    }
+
+    /**
      * Website id of the current store, so Express settings are read from an explicit scope
      *
      * @return int

@@ -3,6 +3,7 @@ namespace Astound\Affirm\Test\Unit\Controller\Payment;
 
 use Astound\Affirm\Controller\Payment\Confirm;
 use Astound\Affirm\Model\Checkout;
+use Astound\Affirm\Model\Config;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\Controller\Result\Redirect;
@@ -10,9 +11,11 @@ use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Phrase;
 use Magento\Framework\Message\ManagerInterface as MessageManagerInterface;
 use Magento\Quote\Api\GuestCartRepositoryInterface;
 use Magento\Quote\Model\Quote;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -41,11 +44,20 @@ class ConfirmProductQuoteTest extends TestCase
             ->getMock();
     }
 
-    private function confirm(array $params, ?Quote $productQuote, bool $quoteExists = true): Confirm
-    {
+    private function confirm(
+        array $params,
+        ?Quote $productQuote,
+        bool $quoteExists = true,
+        string $flow = 'redirect',
+        array $query = ['checkout_token' => 'checkout-token'],
+        array $post = []
+    ): Confirm {
         $request = $this->createMock(Http::class);
-        $request->method('getPostValue')->willReturn('checkout-token');
         $request->method('getParam')->willReturnCallback(fn($name) => $params[$name] ?? null);
+        $request->method('getQuery')->willReturnCallback(fn($name) => $query[$name] ?? null);
+        $request->method('getPostValue')->willReturnCallback(fn($name) => $post[$name] ?? null);
+        $config = $this->createMock(Config::class);
+        $config->method('getCheckoutFlowType')->willReturn($flow);
 
         $session = $this->createMock(Session::class);
         $session->method('getQuote')->willReturn($this->quote());
@@ -70,7 +82,8 @@ class ConfirmProductQuoteTest extends TestCase
             $this->messageManager,
             $this->createMock(EventManagerInterface::class),
             $request,
-            $cartRepository
+            $cartRepository,
+            $config
         );
     }
 
@@ -105,5 +118,43 @@ class ConfirmProductQuoteTest extends TestCase
         $quote->setData('customer_id', 9);
 
         $this->assertRejected($this->confirm(['express_cart_id' => str_repeat('a', 32)], $quote));
+    }
+
+    public static function tokenSources(): array
+    {
+        $token = ['checkout_token' => 'checkout-token'];
+        return [
+            'redirect reads the query' => ['redirect', $token, [], true],
+            'redirect ignores a POST body' => ['redirect', [], $token, false],
+            'modal reads the POST body' => ['modal', [], $token, true],
+            'modal ignores the query' => ['modal', $token, [], false],
+        ];
+    }
+
+    #[DataProvider('tokenSources')]
+    public function testEachFlowReadsTheTokenFromItsOwnPlace(string $flow, array $query, array $post, bool $placed): void
+    {
+        $quote = $this->quote();
+        $quote->setData('is_active', 1);
+        $confirm = $this->confirm(['express_cart_id' => str_repeat('a', 32)], $quote, true, $flow, $query, $post);
+
+        // place() fails so the action stops there: only whether it was reached matters here
+        $this->checkout->expects($placed ? $this->once() : $this->never())->method('place')
+            ->willThrowException(new LocalizedException(new Phrase('stop')));
+        $this->redirect->method('setPath')->willReturnSelf();
+
+        $confirm->execute();
+    }
+
+    public function testWithoutACheckoutTokenNothingIsPlacedAndTheShopperGetsAMessageAtTheCart(): void
+    {
+        $confirm = $this->confirm([], null, true, 'redirect', []);
+
+        $this->checkout->expects($this->never())->method('place');
+        $this->checkout->expects($this->never())->method('useExpressProductQuote');
+        $this->messageManager->expects($this->once())->method('addErrorMessage');
+        $this->redirect->expects($this->once())->method('setPath')->with('checkout/cart')->willReturnSelf();
+
+        $confirm->execute();
     }
 }
