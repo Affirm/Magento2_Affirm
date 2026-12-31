@@ -1,16 +1,28 @@
 /**
  * Reports failures in this module's storefront code to Affirm's Sentry project.
  *
- * Deliberately not the Sentry browser SDK: its bundle claims window.Sentry, which may belong to the merchant.
- * This sends only what a caller hands it, installs no global handlers, and never throws.
+ * Captured automatically: uncaught errors, rejected promises and console warnings and errors that come from this
+ * module's scripts. Failures the module handles itself are reported by calling captureException.
+ *
+ * The page belongs to the merchant, so the SDK is an isolated client (no Sentry.init, no window.Sentry, no SDK
+ * integrations), it is only loaded once there is something to send, and what it sends is rebuilt from a list of
+ * allowed fields. Nothing here may throw.
  */
-define([], function () {
+define(['require'], function (require) {
     'use strict';
 
     // Per page, so a failure in a loop cannot flood the project
     var MAX_EVENTS = 5;
+    var MAX_LOGS = 20;
+    var MODULE_PATH = '/Astound_Affirm/';
+    var OWN_FILE = /\/Astound_Affirm\/js\/(model\/error-reporter|lib\/sentry-sdk)/;
+    // Code that is called on someone's behalf: the script that called it is the one at fault
+    var LIBRARY_FILE = /\/(jquery|knockoutjs|requirejs|underscore)\/|\/(jquery|knockout|require|underscore)(\.min)?\.js$/;
     var settings = null;
+    var client = null;
     var seen = [];
+    var events = 0;
+    var logs = 0;
 
     /**
      * Remove what could identify a shopper: email addresses, long digit runs and URL query strings
@@ -28,19 +40,130 @@ define([], function () {
 
     /**
      * @param {String} stack Error.stack, in either the V8 or the Gecko/WebKit format
-     * @returns {Array} Sentry frames, oldest first
+     * @returns {Array} the script addresses, innermost first
      */
-    function parseStack(stack) {
+    function stackFiles(stack) {
         return String(stack || '').split('\n').map(function (line) {
-            var match = line.match(/^\s*(?:at\s+)?(?:(.*?)(?:\s+\(|@))?(https?:\/\/.*?):(\d+):(\d+)\)?\s*$/);
+            var match = line.match(/(https?:\/\/.*?):\d+:\d+\)?\s*$/);
 
-            return match && {
-                'function': match[1] || '?',
-                filename: match[2].split(/[?#]/)[0],
-                lineno: Number(match[3]),
-                colno: Number(match[4])
-            };
-        }).filter(Boolean).reverse().slice(-20);
+            return match && match[1].split(/[?#]/)[0];
+        }).filter(Boolean);
+    }
+
+    /**
+     * Whether the innermost script, leaving out libraries and the reporter itself, belongs to this module
+     *
+     * @param {String[]} files innermost first
+     * @returns {Boolean}
+     */
+    function fromModule(files) {
+        var caller = files.filter(function (file) {
+            return !OWN_FILE.test(file) && !LIBRARY_FILE.test(file);
+        })[0];
+
+        return !!caller && caller.indexOf(MODULE_PATH) !== -1;
+    }
+
+    /**
+     * @param {Object} event as built by the SDK, which may include what the merchant's own Sentry setup added
+     * @param {Object} hint
+     * @returns {Object}
+     */
+    function cleanEvent(event, hint) {
+        if (hint) {
+            hint.attachments = [];
+        }
+
+        return {
+            event_id: event.event_id,
+            timestamp: event.timestamp,
+            platform: event.platform,
+            level: event.level,
+            environment: event.environment,
+            release: event.release,
+            sdk: event.sdk,
+            tags: {transaction_step: event.tags.transaction_step, source: 'frontend'},
+            exception: {
+                values: (event.exception && event.exception.values || []).map(function (exception) {
+                    var frames = exception.stacktrace && exception.stacktrace.frames;
+
+                    return {
+                        type: exception.type,
+                        value: scrub(exception.value),
+                        mechanism: exception.mechanism,
+                        stacktrace: frames && {
+                            // Script files only: an inline script's address is the page's own
+                            frames: frames.filter(function (frame) {
+                                return /^https?:[^?#]*\.js([?#]|$)/.test(frame.filename);
+                            }).map(function (frame) {
+                                return {
+                                    'function': frame['function'],
+                                    filename: frame.filename.split(/[?#]/)[0],
+                                    lineno: frame.lineno,
+                                    colno: frame.colno
+                                };
+                            })
+                        }
+                    };
+                })
+            }
+        };
+    }
+
+    /**
+     * @param {Object} log
+     * @returns {Object}
+     */
+    function cleanLog(log) {
+        var attributes = {'source': 'frontend'};
+
+        Object.keys(log.attributes || {}).forEach(function (name) {
+            if (/^sentry\.(environment|release|sdk\.)/.test(name)) {
+                attributes[name] = log.attributes[name];
+            }
+        });
+        log.message = scrub(log.message);
+        log.attributes = attributes;
+
+        return log;
+    }
+
+    /**
+     * Load the SDK the first time it is needed
+     *
+     * @param {Function} callback called with the SDK and the client's scope
+     */
+    function withClient(callback) {
+        require(['Astound_Affirm/js/lib/sentry-sdk.min'], function (sdk) {
+            try {
+                var scope, sdkClient;
+
+                if (!client) {
+                    scope = new sdk.Scope();
+                    sdkClient = new sdk.BrowserClient({
+                        dsn: settings.dsn,
+                        environment: settings.environment,
+                        release: settings.release,
+                        integrations: [],
+                        // Sentry is not to record the shopper's IP address
+                        dataCollection: {userInfo: false},
+                        transport: sdk.makeFetchTransport,
+                        // The checkout page's address is not sent
+                        transportOptions: {fetchOptions: {credentials: 'omit', referrerPolicy: 'origin'}},
+                        stackParser: sdk.defaultStackParser,
+                        enableLogs: true,
+                        beforeSend: cleanEvent,
+                        beforeSendLog: cleanLog
+                    });
+                    scope.setClient(sdkClient);
+                    sdkClient.init();
+                    client = {scope: scope, sdkClient: sdkClient};
+                }
+                callback(sdk, client);
+            } catch (e) {
+                // Reporting must not affect checkout
+            }
+        });
     }
 
     /**
@@ -48,54 +171,97 @@ define([], function () {
      * @param {Error|String} error
      */
     function send(step, error) {
-        var dsn, key, type, value, frames, signature, eventId, event;
+        var signature;
 
         try {
-            dsn = settings && /^https:\/\/(\w+)@([^\/]+)\/(\d+)$/.exec(settings.dsn);
-            if (!dsn) {
-                return;
-            }
-            key = dsn[1];
-            type = error && error.name || 'Error';
-            value = scrub(error && error.message || error);
-            signature = step + type + value;
-            if (seen.length >= MAX_EVENTS || seen.indexOf(signature) !== -1) {
+            signature = step + (error && error.name) + (error && error.message || error);
+            if (!settings || events >= MAX_EVENTS || seen.indexOf(signature) !== -1) {
                 return;
             }
             seen.push(signature);
-            frames = parseStack(error && error.stack);
-            eventId = Array.apply(null, new Array(32)).map(function () {
-                return Math.floor(Math.random() * 16).toString(16);
-            }).join('');
-            event = {
-                event_id: eventId,
-                timestamp: Date.now() / 1000,
-                platform: 'javascript',
-                level: 'error',
-                environment: settings.environment,
-                release: settings.release,
-                tags: {transaction_step: step, source: 'frontend'},
-                exception: {values: [{type: type, value: value}]}
-            };
-            if (frames.length) {
-                event.exception.values[0].stacktrace = {frames: frames};
-            }
-            window.fetch(
-                'https://' + dsn[2] + '/api/' + dsn[3] + '/envelope/?sentry_version=7&sentry_key=' + key,
-                {
-                    method: 'POST',
-                    // A plain text body keeps this a simple request, with no preflight
-                    body: JSON.stringify({event_id: eventId}) + '\n' + JSON.stringify({type: 'event'}) + '\n' +
-                        JSON.stringify(event),
-                    credentials: 'omit',
-                    // The checkout page's address is not sent
-                    referrerPolicy: 'origin',
-                    keepalive: true
-                }
-            ).catch(function () {});
+            events++;
+            withClient(function (sdk, isolated) {
+                var scope = isolated.scope.clone();
+
+                scope.setTag('transaction_step', step);
+                scope.captureException(error instanceof Error ? error : new Error(String(error)));
+            });
         } catch (e) {
             // Reporting must not affect checkout
         }
+    }
+
+    /**
+     * @param {String} level warn or error
+     * @param {Array} values what was passed to the console
+     */
+    function log(level, values) {
+        // Only text and error messages: an object, such as a server response, may hold the shopper's details
+        var message = values.map(function (value) {
+                return typeof value === 'string' ? value : value instanceof Error ? value.message : '';
+            }).join(' ').trim(),
+            signature = level + message;
+
+        if (!message || logs >= MAX_LOGS || seen.indexOf(signature) !== -1) {
+            return;
+        }
+        seen.push(signature);
+        logs++;
+        withClient(function (sdk, isolated) {
+            sdk.logger[level](message, {}, {scope: isolated.scope});
+            // The shopper may be about to leave the page, so do not wait for a batch to fill
+            isolated.sdkClient.flush();
+        });
+    }
+
+    /**
+     * Watch the page for this module's errors. Everyone else's are left alone.
+     */
+    function watch() {
+        window.addEventListener('error', function (event) {
+            var files;
+
+            try {
+                files = stackFiles(event.error && event.error.stack);
+                if (!files.length && event.filename) {
+                    files = [event.filename];
+                }
+                if (fromModule(files)) {
+                    send('uncaught', event.error || event.message);
+                }
+            } catch (e) {
+                // Reporting must not affect checkout
+            }
+        });
+        window.addEventListener('unhandledrejection', function (event) {
+            try {
+                if (fromModule(stackFiles(event.reason && event.reason.stack))) {
+                    send('unhandled_rejection', event.reason);
+                }
+            } catch (e) {
+                // Reporting must not affect checkout
+            }
+        });
+        ['warn', 'error'].forEach(function (level) {
+            var original = window.console && window.console[level];
+
+            if (!original) {
+                return;
+            }
+            window.console[level] = function () {
+                var values = Array.prototype.slice.call(arguments);
+
+                try {
+                    if (fromModule(stackFiles(new Error().stack))) {
+                        log(level, values);
+                    }
+                } catch (e) {
+                    // Reporting must not affect checkout
+                }
+
+                return original.apply(this, values);
+            };
+        });
     }
 
     /**
@@ -104,6 +270,9 @@ define([], function () {
      * @param {Object} config dsn, environment, release
      */
     function reporter(config) {
+        if (!settings && config && config.dsn) {
+            watch();
+        }
         settings = config;
     }
 
