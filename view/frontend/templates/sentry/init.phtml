@@ -1,0 +1,16 @@
+<?php
+/**
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$config = $block->getData('view_model')->getBrowserConfig();
+?>
+<?php if ($config): ?>
+<script type="text/x-magento-init">
+{
+    "*": {
+        "Astound_Affirm/js/model/error-reporter": <?= /* @noEscape */ json_encode($config, JSON_HEX_TAG) ?>
+    }
+}
+</script>
+<?php endif; ?>

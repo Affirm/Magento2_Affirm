@@ -32,6 +32,7 @@
  *
  */
 define([
+    'Astound_Affirm/js/model/error-reporter',
     'jquery',
     'Magento_Customer/js/model/authentication-popup',
     'Magento_Customer/js/customer-data',
@@ -41,7 +42,7 @@ define([
     'Magento_Checkout/js/model/error-processor',
     'Magento_Ui/js/model/messages'
 ],
-    function ($, authenticationPopup, customerData, urlBuilder, storage, errorProcessor, Messages) {
+    function (errorReporter, $, authenticationPopup, customerData, urlBuilder, storage, errorProcessor, Messages) {
         'use strict';
 
         return function (config, element) {
@@ -59,6 +60,7 @@ define([
                     }
                 ).fail(
                     function (response) {
+                        errorReporter.captureRequestFailure('init_payment', response);
                         _self.messageContainer = Messages();
                         errorProcessor.process(response, _self.messageContainer);
                     }
